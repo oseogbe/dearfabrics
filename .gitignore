@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+supabase/functions/.env
+supabase/.temp
+supabase/.branches
+test-results
+playwright-report
+*.log
+.DS_Store
+assets/generated-raw/
