@@ -1,6 +1,7 @@
 // Group order lines into shipments: one shipment per origin location.
 
 import { calculateShipmentFee, type DeliveryAddress, type DeliverySettings } from "./delivery.ts";
+import { calculateTax } from "./tax.ts";
 
 export interface ShippableLine {
   locationId: string;
@@ -48,13 +49,21 @@ export interface OrderTotals<L extends ShippableLine> {
   shipments: PricedShipment<L>[];
   itemsSubtotal: number;
   deliveryTotal: number;
+  /** VAT on goods only (delivery is not taxed). */
+  taxRateBps: number;
+  taxTotal: number;
   grandTotal: number;
+}
+
+export interface OrderSettings extends DeliverySettings {
+  /** settings.tax_rate_bps (750 = 7.5%). */
+  taxRateBps: number;
 }
 
 export function computeOrderTotals<L extends ShippableLine>(
   lines: L[],
   address: DeliveryAddress | null,
-  settings: DeliverySettings,
+  settings: OrderSettings,
   origins: Record<string, { lat: number | null; lng: number | null } | undefined> = {},
 ): OrderTotals<L> {
   const shipments = groupIntoShipments(lines).map((g) => ({
@@ -67,5 +76,13 @@ export function computeOrderTotals<L extends ShippableLine>(
   }));
   const itemsSubtotal = shipments.reduce((s, g) => s + g.itemsSubtotal, 0);
   const deliveryTotal = shipments.reduce((s, g) => s + g.deliveryFee, 0);
-  return { shipments, itemsSubtotal, deliveryTotal, grandTotal: itemsSubtotal + deliveryTotal };
+  const taxTotal = calculateTax(itemsSubtotal, settings.taxRateBps);
+  return {
+    shipments,
+    itemsSubtotal,
+    deliveryTotal,
+    taxRateBps: settings.taxRateBps,
+    taxTotal,
+    grandTotal: itemsSubtotal + deliveryTotal + taxTotal,
+  };
 }

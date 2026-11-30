@@ -208,16 +208,16 @@ export async function getOrderDetail(id: string): Promise<OrderDetail> {
   return { order: unwrap(order), shipments: unwrap(shipments), items: unwrap(items), events: unwrap(events) } as OrderDetail;
 }
 export type ShipmentQueueRow = Shipment & { order: Pick<Order, "id" | "order_number" | "customer_name" | "phone" | "address_city" | "address_state" | "paid_at" | "payment_status">; order_items: Pick<OrderItem, "product_name" | "yards" | "quantity">[] };
-export async function listShipmentQueue(locationId: string, statuses: ShipmentStatus[]): Promise<ShipmentQueueRow[]> {
-  return unwrap(
-    await supabase
-      .from("shipments")
-      .select("*, order:orders!inner(id, order_number, customer_name, phone, address_city, address_state, paid_at, payment_status), order_items(product_name, yards, quantity)")
-      .eq("location_id", locationId)
-      .in("status", statuses)
-      .eq("order.payment_status", "paid")
-      .order("created_at", { ascending: true }),
-  ) as ShipmentQueueRow[];
+/** Paid shipments in the given statuses; all locations when `locationId` is null. */
+export async function listShipmentQueue(locationId: string | null, statuses: ShipmentStatus[]): Promise<ShipmentQueueRow[]> {
+  let q = supabase
+    .from("shipments")
+    .select("*, order:orders!inner(id, order_number, customer_name, phone, address_city, address_state, paid_at, payment_status), order_items(product_name, yards, quantity)")
+    .in("status", statuses)
+    .eq("order.payment_status", "paid")
+    .order("created_at", { ascending: true });
+  if (locationId) q = q.eq("location_id", locationId);
+  return unwrap(await q) as ShipmentQueueRow[];
 }
 export async function updateShipment(id: string, status: ShipmentStatus, trackingNote?: string) {
   unwrap(await supabase.rpc("admin_update_shipment", { p_shipment_id: id, p_status: status, p_tracking_note: trackingNote ?? null }));
@@ -294,6 +294,7 @@ export interface Summary {
   items_revenue: number;
   delivery_revenue: number;
   discount_total: number;
+  tax_total: number;
   refunds: number;
   shipments: number;
   split_orders: number;
@@ -344,8 +345,8 @@ async function staffCall<T>(body: Record<string, unknown>): Promise<T> {
 }
 export const staff = {
   list: () => staffCall<{ staff: Profile[] }>({ action: "list" }).then((r) => r.staff),
-  create: (v: { email: string; fullName: string; role: "owner" | "staff"; password: string; defaultLocationId?: string | null }) => staffCall({ action: "create", ...v }),
-  update: (v: { id: string; role?: "owner" | "staff"; fullName?: string; defaultLocationId?: string | null }) => staffCall({ action: "update", ...v }),
+  create: (v: { email: string; fullName: string; role: "owner" | "staff"; password: string }) => staffCall({ action: "create", ...v }),
+  update: (v: { id: string; role?: "owner" | "staff"; fullName?: string }) => staffCall({ action: "update", ...v }),
   remove: (id: string) => staffCall({ action: "remove", id }),
 };
 export async function listNewsletter(): Promise<{ email: string; created_at: string }[]> {

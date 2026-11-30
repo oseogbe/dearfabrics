@@ -37,6 +37,8 @@ export default function CartPage() {
               deliveryTotal={totals.deliveryTotal}
               shipmentCount={totals.shipments.length}
               baseFee={pricing.baseDeliveryFee}
+              taxTotal={totals.taxTotal}
+              taxRateBps={totals.taxRateBps}
               grandTotal={totals.grandTotal}
             />
             <Link to="/checkout" className="btn-primary hidden w-full lg:inline-flex" aria-disabled={pricing.hasIssues} onClick={(e) => pricing.hasIssues && e.preventDefault()}>

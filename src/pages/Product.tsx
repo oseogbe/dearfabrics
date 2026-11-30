@@ -16,6 +16,7 @@ import { useCart } from "@/store/cart";
 import { lineTotal, lineTotalBeforeDiscount } from "@domain/pricing.ts";
 import { availableAfterCart, isLowStock, maxQuantityFor } from "@domain/stock.ts";
 import { isPerPiece, sortedYardages, unitPriceSuffix } from "@domain/yardage.ts";
+import { estimateSummary } from "@domain/delivery.ts";
 
 export default function ProductPage() {
   const { slug = "" } = useParams();
@@ -149,7 +150,12 @@ export default function ProductPage() {
               <MapPin className="h-4 w-4 text-amber-deep" aria-hidden />
               <span>
                 Ships from <strong>{p.location_name}</strong>
-                {p.delivery_estimate_text && <span className="text-muted"> · {p.delivery_estimate_text}</span>}
+                <span className="text-muted">
+                  {" "}· {estimateSummary({ name: p.location_name, state: p.location_state }, {
+                    sameCity: settings?.delivery_estimate_same_city ?? "1–2 days",
+                    otherCity: settings?.delivery_estimate_other_city ?? "3–8 days",
+                  })}
+                </span>
               </span>
             </p>
 

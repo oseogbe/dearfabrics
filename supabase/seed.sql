@@ -8,18 +8,21 @@
 update public.settings set
   store_name = 'Dear Fabrics',
   tagline = '…fabrics And Jewelry Brand',
-  contact_email = 'hello@example.com',            -- PLACEHOLDER: owner to replace
-  contact_phone = '+234 800 000 0000',            -- PLACEHOLDER
-  whatsapp_number = '2348000000000',              -- PLACEHOLDER (international format, no +)
-  instagram_url = 'https://www.instagram.com/',   -- PLACEHOLDER
+  contact_email = 'hi@dearfabrics.com',
+  contact_phone = '+234 702 578 9859',
+  whatsapp_number = '2347025789859',              -- international format, no +
+  instagram_url = 'https://www.instagram.com/dearfabricsng',
   base_delivery_fee = 500000,
+  tax_rate_bps = 750,                             -- 7.5% VAT
+  delivery_estimate_same_city = '1–2 days',
+  delivery_estimate_other_city = '3–8 days',
   pending_order_ttl_minutes = 30
 where id = 1;
 
-insert into public.locations (name, slug, state, lat, lng, delivery_estimate_text, sort_order) values
-  ('Abuja', 'abuja', 'FCT',   9.076479, 7.398574, '2–4 working days', 1),
-  ('Lagos', 'lagos', 'Lagos', 6.524379, 3.379206, '1–3 working days', 2),
-  ('Kano',  'kano',  'Kano', 12.002179, 8.591956, '3–5 working days', 3);
+insert into public.locations (name, slug, state, lat, lng, sort_order) values
+  ('Abuja', 'abuja', 'FCT',   9.076479, 7.398574, 1),
+  ('Lagos', 'lagos', 'Lagos', 6.524379, 3.379206, 2),
+  ('Kano',  'kano',  'Kano', 12.002179, 8.591956, 3);
 
 insert into public.categories (name, slug, description, allowed_yardages, pricing_unit_yards, sort_order, tile_image_url, banner_image_url) values
   ('Lace',          'lace',         'Corded, French, guipure and beaded lace for owambe-ready looks.', '{3,4,5,6}', 1, 1, '/images/categories/lace-tile.webp',         '/images/categories/lace-banner.webp'),

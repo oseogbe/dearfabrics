@@ -1,82 +1,78 @@
-// Order emails via Resend (https://resend.com) when RESEND_API_KEY is set.
-// Without it, emails are skipped and logged.
-// TODO(owner): set RESEND_API_KEY, EMAIL_FROM (a verified sender domain) and
-// settings.notification_emails (who receives "new order" alerts).
+// Order emails via Resend (https://resend.com), rendered with React Email.
+// Requires the Edge Function secrets RESEND_API_KEY and EMAIL_FROM (a sender on a domain verified
+// in Resend, e.g. "Dear Fabrics <orders@dearfabrics.com>"). Without RESEND_API_KEY emails are
+// skipped and logged, so checkout never fails because of email.
+// New-order alerts go to settings.notification_emails (Admin → Settings).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { formatNaira } from "./domain/money.ts";
+import { render } from "@react-email/components";
+import { Resend } from "resend";
+import { createElement } from "react";
+import { OrderConfirmationEmail, type EmailOrder, type EmailStore } from "./emails/OrderConfirmation.tsx";
 
-interface PublicOrder {
-  id: string;
-  order_number: string;
-  customer_name: string;
-  email: string;
-  grand_total: number;
-  delivery_total: number;
-  items_subtotal: number;
-  shipments: {
-    sequence: number;
-    location_name: string;
-    delivery_estimate_text: string | null;
-    delivery_fee: number;
-    items: { product_name: string; yards: number; quantity: number; line_total: number }[];
-  }[];
+interface SettingsRow {
+  store_name: string;
+  whatsapp_number: string | null;
+  instagram_url: string | null;
+  contact_email: string | null;
+  notification_emails: string[] | null;
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
-export function renderOrderEmail(o: PublicOrder, siteUrl: string): string {
-  const n = o.shipments.length;
-  const groups = o.shipments
-    .map(
-      (s) => `
-      <h3 style="font:600 14px/1.4 Arial,sans-serif;margin:24px 0 8px">Shipment ${s.sequence} of ${n} · Ships from ${esc(s.location_name)}</h3>
-      <p style="font:12px Arial,sans-serif;color:#666;margin:0 0 8px">${esc(s.delivery_estimate_text ?? "")}</p>
-      <table width="100%" style="font:14px Arial,sans-serif;border-collapse:collapse">
-        ${s.items
-          .map(
-            (i) => `<tr><td style="padding:4px 0">${esc(i.product_name)} · ${i.yards} yds × ${i.quantity}</td>
-                    <td align="right">${formatNaira(i.line_total)}</td></tr>`,
-          )
-          .join("")}
-        <tr><td style="padding:4px 0;color:#666">Delivery</td><td align="right" style="color:#666">${formatNaira(s.delivery_fee)}</td></tr>
-      </table>`,
-    )
-    .join("");
-  return `<!doctype html><html><body style="background:#FAF7F2;padding:24px">
-  <div style="max-width:560px;margin:auto;background:#fff;border-radius:16px;padding:32px">
-    <h1 style="font:700 24px Georgia,serif;margin:0">Dear Fabrics</h1>
-    <p style="font:14px Arial,sans-serif">Thank you, ${esc(o.customer_name)}. Your payment was received.</p>
-    <p style="font:14px Arial,sans-serif"><strong>Order ${esc(o.order_number)}</strong>${n > 1 ? ` will arrive as ${n} separate packages.` : ""}</p>
-    ${groups}
-    <hr style="border:none;border-top:1px solid #eee;margin:24px 0">
-    <p style="font:14px Arial,sans-serif">Delivery (${n} shipment${n > 1 ? "s" : ""}): ${formatNaira(o.delivery_total)}<br>
-    <strong>Total paid: ${formatNaira(o.grand_total)}</strong></p>
-    <p style="font:14px Arial,sans-serif"><a href="${siteUrl}/track?order=${encodeURIComponent(o.order_number)}">Track your order</a></p>
-  </div></body></html>`;
+async function renderEmail(order: EmailOrder, store: EmailStore, audience: "customer" | "staff") {
+  const element = createElement(OrderConfirmationEmail, { order, store, audience });
+  const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
+  return { html, text };
 }
 
-async function send(to: string[], subject: string, html: string) {
+export async function sendOrderEmails(sb: SupabaseClient, orderId: string): Promise<void> {
+  const [{ data: order }, { data: settings }] = await Promise.all([
+    sb.rpc("order_public_json", { p_order_id: orderId }),
+    sb.from("settings").select("store_name, whatsapp_number, instagram_url, contact_email, notification_emails").eq("id", 1).single(),
+  ]);
+  if (!order) return;
+  const o = order as EmailOrder & { email: string };
+  const s = settings as SettingsRow;
+  const { data: contact } = await sb.from("orders").select("phone").eq("id", orderId).single();
+
+  const store: EmailStore = {
+    name: s?.store_name ?? "Dear Fabrics",
+    siteUrl: (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, ""),
+    whatsappNumber: s?.whatsapp_number ?? null,
+    instagramUrl: s?.instagram_url ?? null,
+    contactEmail: s?.contact_email ?? null,
+  };
+
   const key = Deno.env.get("RESEND_API_KEY");
-  if (!key || to.length === 0) {
-    console.log(`[email skipped: RESEND_API_KEY not set] ${subject} → ${to.join(", ")}`);
+  const from = Deno.env.get("EMAIL_FROM") ?? `${store.name} <orders@dearfabrics.com>`;
+  const staffTo = (s?.notification_emails ?? []).filter(Boolean);
+
+  if (!key) {
+    console.log(`[email skipped: RESEND_API_KEY not set] confirmation → ${o.email}; alert → ${staffTo.join(", ") || "(none)"}`);
     return;
   }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: Deno.env.get("EMAIL_FROM") ?? "Dear Fabrics <orders@example.com>", to, subject, html }),
-  });
-  if (!res.ok) console.error("Resend error", res.status, await res.text());
-}
+  const resend = new Resend(key);
 
-export async function sendOrderEmails(sb: SupabaseClient, orderId: string) {
-  const { data: order } = await sb.rpc("order_public_json", { p_order_id: orderId });
-  if (!order) return;
-  const o = order as PublicOrder;
-  const siteUrl = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
-  const html = renderOrderEmail(o, siteUrl);
-  await send([o.email], `Your Dear Fabrics order ${o.order_number}`, html);
-  const { data: settings } = await sb.from("settings").select("notification_emails").eq("id", 1).single();
-  const staff = (settings?.notification_emails as string[] | undefined) ?? [];
-  await send(staff, `New paid order ${o.order_number} · ${formatNaira(o.grand_total)}`, html);
+  const customer = await renderEmail(o, store, "customer");
+  const sent = await resend.emails.send({
+    from,
+    to: [o.email],
+    replyTo: store.contactEmail ?? undefined,
+    subject: `Your ${store.name} order ${o.order_number} is confirmed`,
+    html: customer.html,
+    text: customer.text,
+    // Resend dedupes retries with the same key for 24h, so a webhook + poll race can't double-send.
+    headers: { "X-Entity-Ref-ID": o.order_number },
+  }, { idempotencyKey: `order-confirmation/${o.order_number}` });
+  if (sent.error) console.error("Resend (customer) error", sent.error);
+
+  if (staffTo.length) {
+    const alert = await renderEmail({ ...o, phone: contact?.phone ?? undefined }, store, "staff");
+    const r = await resend.emails.send({
+      from,
+      to: staffTo,
+      subject: `New paid order ${o.order_number} · ${o.shipments.length} shipment${o.shipments.length === 1 ? "" : "s"}`,
+      html: alert.html,
+      text: alert.text,
+    }, { idempotencyKey: `order-alert/${o.order_number}` });
+    if (r.error) console.error("Resend (staff) error", r.error);
+  }
 }

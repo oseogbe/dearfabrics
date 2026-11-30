@@ -26,6 +26,8 @@ export function CartDrawer() {
               deliveryTotal={totals.deliveryTotal}
               shipmentCount={totals.shipments.length}
               baseFee={pricing.baseDeliveryFee}
+              taxTotal={totals.taxTotal}
+              taxRateBps={totals.taxRateBps}
               grandTotal={totals.grandTotal}
             />
             <div className="grid grid-cols-2 gap-2">

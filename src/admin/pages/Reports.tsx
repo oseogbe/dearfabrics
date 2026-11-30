@@ -29,10 +29,11 @@ export default function Reports() {
       <PageHeader title="Sales & reports" subtitle="Paid orders only. Africa/Lagos time." />
       {control}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label="Revenue" value={s ? formatNaira(s.revenue) : "…"} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        <Stat label="Revenue" value={s ? formatNaira(s.revenue) : "…"} hint="incl. delivery and VAT" />
         <Stat label="Orders" value={s?.orders ?? "…"} />
         <Stat label="Delivery fees" value={s ? formatNaira(s.delivery_revenue) : "…"} hint={s ? `${s.shipments} shipments` : undefined} />
+        <Stat label="VAT collected" value={s ? formatNaira(s.tax_total) : "…"} />
         <Stat label="Discounts given" value={s ? formatNaira(s.discount_total) : "…"} />
         <Stat label="Split across locations" value={s ? `${s.split_share}%` : "…"} hint={s ? `${s.split_orders} orders` : undefined} />
       </div>

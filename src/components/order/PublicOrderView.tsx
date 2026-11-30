@@ -5,6 +5,7 @@ import { formatDateTime, formatNaira, pluralize } from "@/lib/format";
 import type { PublicOrder, PublicShipment } from "@/lib/types";
 import { fulfilmentSummary, SHIPMENT_STATUS_LABEL } from "@domain/orders.ts";
 import { yardageOptionLabel } from "@domain/yardage.ts";
+import { formatTaxRate } from "@domain/tax.ts";
 
 const STEPS = ["processing", "shipped", "delivered"] as const;
 
@@ -98,6 +99,7 @@ export function PublicTotals({ order }: { order: PublicOrder }) {
     <dl className="card space-y-2 p-5 text-sm">
       <div className="flex justify-between"><dt className="text-muted">Items</dt><dd className="tabular-nums">{formatNaira(order.items_subtotal)}</dd></div>
       <div className="flex justify-between"><dt className="text-muted">Delivery ({pluralize(n, "shipment")})</dt><dd className="tabular-nums">{formatNaira(order.delivery_total)}</dd></div>
+      {order.tax_total > 0 && <div className="flex justify-between"><dt className="text-muted">VAT ({formatTaxRate(order.tax_rate_bps)})</dt><dd className="tabular-nums">{formatNaira(order.tax_total)}</dd></div>}
       {order.discount_total > 0 && <div className="flex justify-between text-amber-deep"><dt>You saved</dt><dd className="tabular-nums">{formatNaira(order.discount_total)}</dd></div>}
       <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatNaira(order.grand_total)}</dd></div>
     </dl>

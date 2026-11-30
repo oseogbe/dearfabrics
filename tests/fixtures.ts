@@ -12,7 +12,6 @@ export function makeLocation(over: Partial<Location> = {}): Location {
     state: `Fixture State ${n}`,
     lat: null,
     lng: null,
-    delivery_estimate_text: `${n}–${n + 2} working days`,
     sort_order: n,
     is_active: true,
     created_at: new Date().toISOString(),

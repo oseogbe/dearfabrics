@@ -54,7 +54,7 @@ export default function OrderConfirmation() {
   const timedOut = pending && Date.now() - started.current >= 3 * 60_000;
 
   return (
-    <div className="bg-cream">
+    <div className="page-tinted bg-cream">
       <Seo title={`Order ${order.order_number}`} noindex />
       <div className="container-site max-w-3xl space-y-6 py-10 sm:py-16">
         <div className="text-center">

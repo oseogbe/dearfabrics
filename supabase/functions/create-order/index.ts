@@ -9,6 +9,7 @@ import {
   YardageError,
   assertYardage,
   computeOrderTotals,
+  deliveryEstimate,
   lineTotal,
   type ShippableLine,
 } from "../_shared/domain/index.ts";
@@ -97,11 +98,15 @@ Deno.serve(async (req) => {
     sb
       .from("products")
       .select(
-        "id, name, slug, status, unit_price, category:categories(name, allowed_yardages, pricing_unit_yards), location:locations(id, name, is_active, sort_order, lat, lng, delivery_estimate_text), images:product_images(url, variants, is_cover, sort_order)",
+        "id, name, slug, status, unit_price, category:categories(name, allowed_yardages, pricing_unit_yards), location:locations(id, name, state, is_active, sort_order, lat, lng), images:product_images(url, variants, is_cover, sort_order)",
       )
       .in("id", ids),
     sb.from("product_effective_prices").select("*").in("product_id", ids),
-    sb.from("settings").select("base_delivery_fee").eq("id", 1).single(),
+    sb
+      .from("settings")
+      .select("base_delivery_fee, tax_rate_bps, delivery_estimate_same_city, delivery_estimate_other_city")
+      .eq("id", 1)
+      .single(),
   ]);
   if (pErr || prErr || sErr) {
     console.error(pErr ?? prErr ?? sErr);
@@ -110,7 +115,7 @@ Deno.serve(async (req) => {
 
   const lines: Line[] = [];
   const origins: Record<string, { lat: number | null; lng: number | null }> = {};
-  const estimates: Record<string, string | null> = {};
+  const places: Record<string, { name: string; state: string }> = {};
   try {
     for (const it of items) {
       // deno-lint-ignore no-explicit-any
@@ -132,7 +137,7 @@ Deno.serve(async (req) => {
         quantity: it.quantity,
       });
       origins[p.location.id] = { lat: p.location.lat, lng: p.location.lng };
-      estimates[p.location.id] = p.location.delivery_estimate_text;
+      places[p.location.id] = { name: p.location.name, state: p.location.state };
       lines.push({
         product_id: p.id,
         product_name: p.name,
@@ -160,7 +165,13 @@ Deno.serve(async (req) => {
     throw e;
   }
 
-  const totals = computeOrderTotals(lines, body.address, { baseDeliveryFee: settings!.base_delivery_fee }, origins);
+  const totals = computeOrderTotals(
+    lines,
+    body.address,
+    { baseDeliveryFee: settings!.base_delivery_fee, taxRateBps: settings!.tax_rate_bps },
+    origins,
+  );
+  const estimateTexts = { sameCity: settings!.delivery_estimate_same_city, otherCity: settings!.delivery_estimate_other_city };
   const reference = `DF-${crypto.randomUUID()}`;
 
   const { data: created, error: cErr } = await sb.rpc("create_order_tx", {
@@ -174,13 +185,14 @@ Deno.serve(async (req) => {
         sequence: i + 1,
         location_id: s.locationId,
         location_name: s.locationName,
-        delivery_estimate_text: estimates[s.locationId],
+        delivery_estimate_text: deliveryEstimate(places[s.locationId], body.address, estimateTexts),
         delivery_fee: s.deliveryFee,
         items_subtotal: s.itemsSubtotal,
       })),
       totals: {
         items_subtotal: totals.itemsSubtotal,
         delivery_total: totals.deliveryTotal,
+        tax_total: totals.taxTotal,
         grand_total: totals.grandTotal,
       },
     },

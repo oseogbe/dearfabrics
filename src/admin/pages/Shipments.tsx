@@ -1,48 +1,51 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Printer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { getOrderDetail, listLocations, listShipmentQueue, updateShipment } from "@/lib/api/admin";
 import { formatDateTime } from "@/lib/format";
 import type { ShipmentStatus } from "@/lib/types";
-import { useAuth } from "../auth";
 import { printPackingSlip } from "../components/PackingSlip";
-import { errMsg, PageHeader, ShipmentPill, useToast } from "../ui";
+import { SHIPMENT_STATUS_LABEL } from "@domain/orders.ts";
+import { Confirm, errMsg, PageHeader, ShipmentPill, useToast } from "../ui";
 
 /** One queue per location: e.g. Lagos staff see only Lagos shipments waiting to be packed. */
 export default function Shipments() {
-  const { profile } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const locations = useQuery({ queryKey: ["locations", "all"], queryFn: listLocations });
-  const [locationId, setLocationId] = useState<string>("");
+  // Everyone sees every location; the chips just filter the queue.
+  const [locationId, setLocationId] = useState<string | null>(null);
   const [tab, setTab] = useState<"to_pack" | "shipped" | "delivered">("to_pack");
 
-  useEffect(() => {
-    if (!locationId && locations.data?.length) {
-      const home = locations.data.find((l) => l.id === profile?.default_location_id);
-      setLocationId(home?.id ?? locations.data.find((l) => l.is_active)?.id ?? locations.data[0].id);
-    }
-  }, [locations.data, locationId, profile]);
-
   const statuses: ShipmentStatus[] = tab === "to_pack" ? ["processing"] : tab === "shipped" ? ["shipped"] : ["delivered"];
-  const queue = useQuery({ queryKey: ["queue", locationId, tab], queryFn: () => listShipmentQueue(locationId, statuses), enabled: !!locationId });
+  const queue = useQuery({ queryKey: ["queue", locationId, tab], queryFn: () => listShipmentQueue(locationId, statuses) });
+
+  const [pending, setPending] = useState<{ id: string; status: ShipmentStatus; label: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const advance = async (id: string, status: ShipmentStatus) => {
+    setBusy(true);
     try {
       await updateShipment(id, status);
-      toast.show(`Marked ${status}`);
+      toast.show(`Marked ${SHIPMENT_STATUS_LABEL[status].toLowerCase()}`);
       qc.invalidateQueries({ queryKey: ["queue"] });
     } catch (e) {
       toast.show(errMsg(e), true);
+    } finally {
+      setBusy(false);
+      setPending(null);
     }
   };
 
   return (
     <div>
-      <PageHeader title="Shipments" subtitle="Paid shipments, by origin location." />
+      <PageHeader title="Shipments" subtitle="Paid shipments from every location. Use the chips to focus on one city." />
       <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Location">
+        <button role="tab" aria-selected={locationId === null} onClick={() => setLocationId(null)} className={clsx("chip shrink-0", locationId === null && "chip-active")}>
+          All locations
+        </button>
         {locations.data?.map((l) => (
           <button key={l.id} role="tab" aria-selected={l.id === locationId} onClick={() => setLocationId(l.id)} className={clsx("chip shrink-0", l.id === locationId && "chip-active")}>
             {l.name}{!l.is_active && " (inactive)"}
@@ -65,14 +68,14 @@ export default function Shipments() {
                 <Link to={`/admin/orders/${s.order.id}`} className="font-medium underline-offset-2 hover:underline">{s.order.order_number} · {s.order.customer_name}</Link>
                 <p className="text-xs text-muted">Paid {s.order.paid_at && formatDateTime(s.order.paid_at)} · to {s.order.address_city}, {s.order.address_state} · {s.order.phone}</p>
               </div>
-              <ShipmentPill s={s.status} prefix={`Shipment ${s.sequence}`} />
+              <ShipmentPill s={s.status} prefix={`${s.location_name} · Shipment ${s.sequence}`} />
             </div>
             <ul className="mt-2 text-sm">
               {s.order_items.map((i, k) => <li key={k}>• {i.product_name}: {i.yards} yds × {i.quantity}</li>)}
             </ul>
             <div className="mt-3 flex flex-wrap gap-2">
-              {s.status === "processing" && <button className="btn-primary h-10 min-h-0 px-4 text-xs" onClick={() => advance(s.id, "shipped")}>Mark shipped</button>}
-              {s.status === "shipped" && <button className="btn-primary h-10 min-h-0 px-4 text-xs" onClick={() => advance(s.id, "delivered")}>Mark delivered</button>}
+              {s.status === "processing" && <button className="btn-primary h-10 min-h-0 px-4 text-xs" onClick={() => setPending({ id: s.id, status: "shipped", label: `${s.order.order_number} · ${s.location_name} shipment ${s.sequence}` })}>Mark shipped</button>}
+              {s.status === "shipped" && <button className="btn-primary h-10 min-h-0 px-4 text-xs" onClick={() => setPending({ id: s.id, status: "delivered", label: `${s.order.order_number} · ${s.location_name} shipment ${s.sequence}` })}>Mark delivered</button>}
               <button
                 className="btn-ghost h-10 min-h-0 px-3 text-xs"
                 onClick={async () => {
@@ -87,6 +90,19 @@ export default function Shipments() {
           </li>
         ))}
       </ul>
+      <Confirm
+        open={pending !== null}
+        title={pending ? `Mark ${SHIPMENT_STATUS_LABEL[pending.status].toLowerCase()}?` : ""}
+        confirmLabel={pending ? `Mark ${SHIPMENT_STATUS_LABEL[pending.status].toLowerCase()}` : ""}
+        busy={busy}
+        onConfirm={() => pending && advance(pending.id, pending.status)}
+        onClose={() => setPending(null)}
+      >
+        <p>
+          {pending?.label} will be marked <strong>{pending && SHIPMENT_STATUS_LABEL[pending.status].toLowerCase()}</strong>. The customer sees this on their
+          tracking page.
+        </p>
+      </Confirm>
       {toast.node}
     </div>
   );

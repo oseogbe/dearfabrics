@@ -24,7 +24,7 @@ export function StoreLayout() {
         Skip to content
       </a>
       <Header />
-      <main id="main" className="flex-1">
+      <main id="main" className="flex flex-1 flex-col">
         <Suspense fallback={<PageSpinner />}>
           <Outlet />
         </Suspense>
@@ -167,6 +167,7 @@ function Footer() {
   const settings = useSettings().data;
   const categories = useCategories().data;
   const wa = whatsappLink(settings?.whatsapp_number, "Hello Dear Fabrics, I have a question.");
+  // The footer's mt-20 is mirrored by .page-tinted in index.css: keep them in sync.
   return (
     <footer className="mt-20 bg-ink text-white/80">
       <div className="container-site grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">

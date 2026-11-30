@@ -81,8 +81,8 @@ npm run build       # production build + sitemap
 | `PAYSTACK_SECRET_KEY` | `sk_test_…` or `sk_live_…` |
 | `SITE_URL` | Where Paystack sends customers back (`/order/:id`) |
 | `ALLOWED_ORIGINS` | Comma-separated site origins for CORS (e.g. `https://dearfabrics.ng`) |
-| `RESEND_API_KEY` | Optional: order emails via Resend. Without it, emails are skipped (logged) |
-| `EMAIL_FROM` | e.g. `Dear Fabrics <orders@dearfabrics.ng>` (a domain verified in Resend) |
+| `RESEND_API_KEY` | Resend API key for order emails (see §4b). Without it, emails are skipped and logged |
+| `EMAIL_FROM` | `Dear Fabrics <orders@dearfabrics.com>` (must be on a domain verified in Resend) |
 | `PAYSTACK_API_BASE` | **Local dev only:** points at the Paystack mock. Leave unset in production |
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically.
@@ -108,6 +108,7 @@ npm run build       # production build + sitemap
 5. Secrets + functions:
    ```bash
    npx supabase secrets set PAYSTACK_SECRET_KEY=sk_test_xxx SITE_URL=https://<domain> ALLOWED_ORIGINS=https://<domain>
+   npx supabase secrets set RESEND_API_KEY=re_xxx "EMAIL_FROM=Dear Fabrics <orders@dearfabrics.com>"
    npx supabase functions deploy create-order --no-verify-jwt
    npx supabase functions deploy order-status --no-verify-jwt
    npx supabase functions deploy paystack-webhook --no-verify-jwt
@@ -190,6 +191,34 @@ Unpaid orders hold their yards for `settings.pending_order_ttl_minutes` (default
 Settings), then expire. If a customer pays after expiry, the order is revived; if the stock is gone
 by then, it is flagged **Stock shortfall** in admin so you can contact or refund the customer.
 
+### 4b. Order emails (Resend + React Email)
+
+When a payment is confirmed, the customer gets an order confirmation email, and every address in
+**Settings → Store → New-order notification emails** gets a "new paid order" alert. Both use one React Email
+template, `supabase/functions/_shared/emails/OrderConfirmation.tsx`, adapted from React Email's **05-Studio**
+order-confirmation design. It shows each shipment with its delivery time, the VAT line, the delivery address and
+your Instagram/WhatsApp/email links.
+
+Set up (once):
+1. Create a Resend account at <https://resend.com>.
+2. **Domains → Add domain → `dearfabrics.com`**, then add the DNS records Resend shows (SPF, DKIM, and optionally
+   DMARC) at your domain registrar. Wait until the domain shows *Verified*.
+3. **API Keys → Create API key** (permission: *Sending access*, domain: dearfabrics.com).
+4. Add the secrets to Supabase and redeploy the two functions that send email:
+   ```bash
+   npx supabase secrets set RESEND_API_KEY=re_xxx "EMAIL_FROM=Dear Fabrics <orders@dearfabrics.com>"
+   npx supabase functions deploy paystack-webhook --no-verify-jwt
+   npx supabase functions deploy order-status --no-verify-jwt
+   ```
+Replies go to the store's contact email (`hi@dearfabrics.com`). Sends are idempotent per order, so a webhook and
+a status poll racing each other can't send twice. If Resend is down or not configured, the order still completes and
+the error is logged.
+
+Edit the design with the live preview: run `npm run dev` (the preview loads the logo and product images from
+http://localhost:5173) and `npm run email:dev`, then open <http://localhost:3001>. The template
+uses inline styles, so the same file renders in the browser preview, in tests, and in the Deno Edge Functions
+(`paystack-webhook/deno.json` and `order-status/deno.json` pin React 19 + React Email for Deno).
+
 ---
 
 ## 5. Running the store
@@ -203,9 +232,16 @@ Every allowed yardage must be a multiple of the pricing unit (enforced in the fo
 constraint). Changes apply immediately to the storefront, the product form labels ("Price per yard"
 / "Price per 6-yard piece") and checkout. Product stock must also be a multiple of the unit.
 
-### Change the delivery fee
+### Change the delivery fee or delivery times
 
-Admin → **Settings → Store → Delivery fee per shipment**. It's charged once per shipment (per
+Delivery times shown to customers come from **Settings → Store → Delivery time: same city / elsewhere**
+(launch values: **1–2 days** and **3–8 days**). A shipment counts as "same city" when the customer's state
+matches the state the item ships from (e.g. an Ikeja, Lagos State address and the Lagos store). The city/LGA they
+type isn't used. Before checkout, product pages and the cart show both ("1–2 days within Lagos, 3–8 days
+elsewhere"); at checkout each shipment shows its own estimate, which is saved on the order and printed in the
+confirmation email.
+
+Delivery fee: Admin → **Settings → Store → Delivery fee per shipment**. It's charged once per shipment (per
 origin location). All fee logic goes through `calculateShipmentFee()` in
 `supabase/functions/_shared/domain/delivery.ts`, which is the place to add distance-based pricing later
 (see the TODO there; customer addresses are already stored as state / city-LGA / street, and
@@ -214,7 +250,8 @@ locations have optional coordinates).
 ### Add, rename or remove a location (city)
 
 Admin → **Settings → Locations**:
-- **Add city:** name, state, optional delivery estimate (shown to customers) and coordinates. It appears
+- **Add city:** name, state and optional coordinates. Set the state carefully: it decides which customers get
+  the same-city delivery time. The city appears
   immediately in the product form, the shop's "Ships from" filter, the Shipments queues, the
   dashboard and reports.
 - **Rename:** updates everywhere. Past orders keep the name they had at purchase.
@@ -223,7 +260,8 @@ Admin → **Settings → Locations**:
   archive them. History is kept.
 - **Delete:** only for a city that has never been used by a product or an order (enforced by foreign keys).
 - At least one location must stay active.
-- Staff can have a **home location** (Settings → Staff) so the Shipments page opens on their city's queue.
+- All staff see every order and every location's shipments. **Admin → Shipments** opens on *All locations*;
+  the city chips filter the queue.
 
 ### Run a campaign
 
@@ -251,8 +289,20 @@ Admin → **Campaigns → New campaign**:
 
 ### Contact details, WhatsApp, socials
 
-Admin → Settings → Store (WhatsApp number in international format, e.g. `2348031234567`).
-The seed uses **placeholder** contact details; replace them before launch.
+Admin → Settings → Store (WhatsApp number in international format, e.g. `2347025789859`).
+Current values: WhatsApp +234 702 578 9859, Instagram `instagram.com/dearfabricsng`, email `hi@dearfabrics.com`.
+
+### VAT
+
+Orders show a **VAT (7.5%)** line, charged on goods only (delivery is not taxed) and rounded to the nearest kobo. Change the rate in
+**Settings → Store → VAT rate (%)**; it applies to new orders only (each order keeps the rate it was placed at).
+The server recomputes VAT in `create-order` and the database re-checks it (`create_order_tx`), exactly like
+prices and delivery. Reports → **VAT collected** gives the total for any date range, and the orders CSV has a VAT column.
+
+### Policies
+
+Delivery & returns, Privacy (NDPA 2023) and Terms are drafts in `src/pages/StaticPages.tsx`. They read the
+delivery fee, delivery times, VAT rate and contact email from Settings, so they stay in sync automatically.
 
 ---
 

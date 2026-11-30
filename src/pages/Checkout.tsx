@@ -49,8 +49,10 @@ export default function Checkout() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<CheckoutValues>({ resolver: zodResolver(checkoutSchema), defaultValues: { ...loadSaved(), note: "" }, mode: "onBlur" });
+  const [state, city] = watch(["state", "city"]);
 
   const onSubmit = async (v: CheckoutValues) => {
     setServerError(null);
@@ -85,7 +87,7 @@ export default function Checkout() {
   const disabled = submitting || pricing.isLoading || pricing.hasIssues;
 
   return (
-    <div className="bg-cream">
+    <div className="page-tinted bg-cream">
       <Seo title="Checkout" noindex />
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="container-site grid gap-8 pb-32 pt-8 sm:pt-12 lg:grid-cols-[1fr_420px] lg:pb-16">
         <div className="space-y-6">
@@ -130,13 +132,15 @@ export default function Checkout() {
           <div className="card space-y-4 p-5">
             <h2 className="text-2xl font-medium">Your order</h2>
             <MultiShipmentNotice count={totals.shipments.length} />
-            <ShipmentGroups shipments={totals.shipments} issues={issues} editable={false} compact />
+            <ShipmentGroups shipments={totals.shipments} issues={issues} editable={false} compact address={state || city ? { state: state ?? "", city: city ?? "" } : null} />
             <OrderSummaryRows
               itemsSubtotal={totals.itemsSubtotal}
               discountTotal={pricing.discountTotal}
               deliveryTotal={totals.deliveryTotal}
               shipmentCount={totals.shipments.length}
               baseFee={pricing.baseDeliveryFee}
+              taxTotal={totals.taxTotal}
+              taxRateBps={totals.taxRateBps}
               grandTotal={totals.grandTotal}
             />
             {pricing.hasIssues && <ErrorNote>Please <Link to="/cart" className="underline">update your cart</Link>: some items are unavailable.</ErrorNote>}

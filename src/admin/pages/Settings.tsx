@@ -48,9 +48,15 @@ type Toast = (m: string, err?: boolean) => void;
 function StoreSettings({ onToast }: { onToast: Toast }) {
   const qc = useQueryClient();
   const s = useQuery({ queryKey: ["admin-settings"], queryFn: getAdminSettings });
-  const [v, setV] = useState<Partial<SettingsT> & { fee?: string; emails?: string }>({});
+  const [v, setV] = useState<Partial<SettingsT> & { fee?: string; emails?: string; vat?: string }>({});
   useEffect(() => {
-    if (s.data) setV({ ...s.data, fee: String(koboToNaira(s.data.base_delivery_fee)), emails: s.data.notification_emails.join(", ") });
+    if (s.data)
+      setV({
+        ...s.data,
+        fee: String(koboToNaira(s.data.base_delivery_fee)),
+        vat: String(s.data.tax_rate_bps / 100),
+        emails: s.data.notification_emails.join(", "),
+      });
   }, [s.data]);
   const save = useMutation({
     mutationFn: () =>
@@ -65,6 +71,9 @@ function StoreSettings({ onToast }: { onToast: Toast }) {
         tiktok_url: v.tiktok_url || null,
         base_delivery_fee: nairaToKobo(Number(v.fee) || 0),
         pending_order_ttl_minutes: Number(v.pending_order_ttl_minutes) || 30,
+        tax_rate_bps: Math.round((Number(v.vat) || 0) * 100),
+        delivery_estimate_same_city: (v.delivery_estimate_same_city ?? "").trim() || "1–2 days",
+        delivery_estimate_other_city: (v.delivery_estimate_other_city ?? "").trim() || "3–8 days",
         notification_emails: (v.emails ?? "").split(/[,\s]+/).filter(Boolean),
       }),
     onSuccess: () => {
@@ -91,6 +100,9 @@ function StoreSettings({ onToast }: { onToast: Toast }) {
         {inp("facebook_url", "Facebook URL")}
         {inp("tiktok_url", "TikTok URL")}
         {inp("fee", "Delivery fee per shipment (₦)", `Currently ${formatNaira(s.data?.base_delivery_fee ?? 0)} per shipment. Applies to new orders.`)}
+        {inp("vat", "VAT rate (%)", "Added to the price of goods at checkout (delivery is not taxed). Nigerian VAT is 7.5%. Applies to new orders.")}
+        {inp("delivery_estimate_same_city", "Delivery time: same city", "When the fabric ships from the customer's city/state, e.g. 1–2 days")}
+        {inp("delivery_estimate_other_city", "Delivery time: elsewhere", "All other deliveries, e.g. 3–8 days")}
         {inp("pending_order_ttl_minutes", "Unpaid orders expire after (minutes)", "Stock is held for unpaid orders until then.")}
         <div className="sm:col-span-2">{inp("emails", "New-order notification emails", "Comma separated. Requires email (Resend) to be configured.")}</div>
       </div>
@@ -134,7 +146,6 @@ function LocationsManager({ onToast }: { onToast: Toast }) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="font-medium">{l.name} <span className="text-xs font-normal text-muted">· {l.state}</span> {!l.is_active && <Pill t="red">Inactive</Pill>}</p>
-              <p className="text-xs text-muted">{l.delivery_estimate_text ?? "No delivery estimate"}</p>
             </div>
             <button className="btn-ghost h-10 w-10 min-h-0 px-0" onClick={() => setEditing(l)} aria-label={`Edit ${l.name}`}><Pencil className="h-4 w-4" /></button>
             {l.is_active ? (
@@ -169,7 +180,6 @@ function LocationsManager({ onToast }: { onToast: Toast }) {
 function LocationDialog({ initial, onClose, onSaved }: { initial: Partial<Location>; onClose: () => void; onSaved: (m: string) => void }) {
   const [name, setName] = useState(initial.name ?? "");
   const [state, setState] = useState(initial.state ?? "");
-  const [estimate, setEstimate] = useState(initial.delivery_estimate_text ?? "");
   const [lat, setLat] = useState(initial.lat?.toString() ?? "");
   const [lng, setLng] = useState(initial.lng?.toString() ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -184,7 +194,6 @@ function LocationDialog({ initial, onClose, onSaved }: { initial: Partial<Locati
         // slug is fixed once created, so links and filters keep working after a rename
         slug: initial.slug ?? slugify(name),
         state: state.trim(),
-        delivery_estimate_text: estimate.trim() || null,
         lat: lat ? Number(lat) : null,
         lng: lng ? Number(lng) : null,
         ...(initial.id ? {} : { sort_order: 100, is_active: true }),
@@ -200,7 +209,6 @@ function LocationDialog({ initial, onClose, onSaved }: { initial: Partial<Locati
       <div className="grid gap-4 p-5">
         <Field label="City name" htmlFor="l-name" hint={initial.id ? "Renaming updates the name everywhere; past receipts keep the name at purchase time." : undefined}><input id="l-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="State" htmlFor="l-state"><input id="l-state" className="input" value={state} onChange={(e) => setState(e.target.value)} /></Field>
-        <Field label="Delivery estimate (optional)" htmlFor="l-est" hint="Shown to customers, e.g. 2–4 working days"><input id="l-est" className="input" value={estimate} onChange={(e) => setEstimate(e.target.value)} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Latitude (optional)" htmlFor="l-lat"><input id="l-lat" className="input" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} /></Field>
           <Field label="Longitude (optional)" htmlFor="l-lng"><input id="l-lng" className="input" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} /></Field>
@@ -311,7 +319,6 @@ function StaffManager({ onToast }: { onToast: Toast }) {
   const qc = useQueryClient();
   const { profile: me } = useAuth();
   const list = useQuery({ queryKey: ["staff"], queryFn: staff.list });
-  const locations = useQuery({ queryKey: ["locations", "all"], queryFn: listLocations });
   const [adding, setAdding] = useState(false);
   const act = async (fn: () => Promise<unknown>, msg: string) => {
     try {
@@ -324,7 +331,7 @@ function StaffManager({ onToast }: { onToast: Toast }) {
   };
   return (
     <Card title="Staff & roles" actions={<button className="btn-outline h-9 min-h-0 px-3 text-xs" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add staff</button>}>
-      <p className="mb-3 text-xs text-muted">Owner: everything. Staff: products, orders and campaigns (no settings or staff).</p>
+      <p className="mb-3 text-xs text-muted">Owner: everything. Staff: products, every order and shipment (all locations) and campaigns; no settings or staff.</p>
       <ul className="divide-y divide-line">
         {list.data?.map((p: Profile) => (
           <li key={p.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
@@ -332,10 +339,6 @@ function StaffManager({ onToast }: { onToast: Toast }) {
               <span className="block font-medium">{p.full_name ?? p.email}{p.id === me?.id && " (you)"}</span>
               <span className="block text-xs text-muted">{p.email}</span>
             </span>
-            <select className="input h-9 min-h-0 w-auto py-1 text-xs" aria-label={`Home location for ${p.email}`} value={p.default_location_id ?? ""} onChange={(e) => act(() => staff.update({ id: p.id, defaultLocationId: e.target.value || null }), "Saved")}>
-              <option value="">No home location</option>
-              {locations.data?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
             <select className="input h-9 min-h-0 w-auto py-1 text-xs" aria-label={`Role for ${p.email}`} value={p.role} onChange={(e) => act(() => staff.update({ id: p.id, role: e.target.value as "owner" | "staff" }), "Role updated")}>
               <option value="staff">Staff</option>
               <option value="owner">Owner</option>

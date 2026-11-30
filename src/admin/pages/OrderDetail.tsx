@@ -8,6 +8,7 @@ import { formatDateTime, formatNaira, nairaToKobo, whatsappLink } from "@/lib/fo
 import type { OrderEvent, OrderItem, Shipment, ShipmentStatus } from "@/lib/types";
 import { allowedShipmentTransitions, fulfilmentSummary, SHIPMENT_STATUS_LABEL } from "@domain/orders.ts";
 import { yardageOptionLabel } from "@domain/yardage.ts";
+import { formatTaxRate } from "@domain/tax.ts";
 import { printPackingSlip } from "../components/PackingSlip";
 import { Card, Confirm, errMsg, Money, PageHeader, PaymentPill, Pill, ShipmentPill, useToast } from "../ui";
 
@@ -79,6 +80,7 @@ export default function OrderDetail() {
               <div className="flex justify-between"><dt className="text-muted">Items</dt><dd><Money k={o.items_subtotal} /></dd></div>
               {o.discount_total > 0 && <div className="flex justify-between"><dt className="text-muted">Campaign discount (incl.)</dt><dd><Money k={o.discount_total} /></dd></div>}
               <div className="flex justify-between"><dt className="text-muted">Delivery ({shipments.length} × shipment)</dt><dd><Money k={o.delivery_total} /></dd></div>
+              {o.tax_total > 0 && <div className="flex justify-between"><dt className="text-muted">VAT ({formatTaxRate(o.tax_rate_bps)})</dt><dd><Money k={o.tax_total} /></dd></div>}
               <div className="flex justify-between border-t border-line pt-1.5 font-semibold"><dt>Total</dt><dd><Money k={o.grand_total} /></dd></div>
               {o.paid_amount != null && <div className="flex justify-between"><dt className="text-muted">Paid</dt><dd><Money k={o.paid_amount} /></dd></div>}
               {o.refunded_amount > 0 && <div className="flex justify-between text-red-800"><dt>Refunded</dt><dd><Money k={o.refunded_amount} /></dd></div>}
@@ -122,6 +124,7 @@ function ShipmentPanel({ shipment: s, total, items, events, paid, onPrint, onCan
   const [tracking, setTracking] = useState(s.tracking_note ?? "");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [confirmStatus, setConfirmStatus] = useState<ShipmentStatus | null>(null);
   const next = allowedShipmentTransitions(s.status).filter((t) => t !== "cancelled");
   const go = async (status: ShipmentStatus) => {
     setBusy(true);
@@ -132,6 +135,7 @@ function ShipmentPanel({ shipment: s, total, items, events, paid, onPrint, onCan
       onError(errMsg(e));
     } finally {
       setBusy(false);
+      setConfirmStatus(null);
     }
   };
   return (
@@ -165,7 +169,7 @@ function ShipmentPanel({ shipment: s, total, items, events, paid, onPrint, onCan
           </label>
           <div className="flex flex-wrap gap-2">
             {next.map((t) => (
-              <button key={t} className="btn-primary h-10 min-h-0 px-4 text-xs" disabled={busy} onClick={() => go(t)}>Mark {SHIPMENT_STATUS_LABEL[t].toLowerCase()}</button>
+              <button key={t} className="btn-primary h-10 min-h-0 px-4 text-xs" disabled={busy} onClick={() => setConfirmStatus(t)}>Mark {SHIPMENT_STATUS_LABEL[t].toLowerCase()}</button>
             ))}
             {tracking !== (s.tracking_note ?? "") && <button className="btn-outline h-10 min-h-0 px-4 text-xs" disabled={busy} onClick={() => go(s.status)}>Save tracking note</button>}
             <button className="btn-ghost h-10 min-h-0 px-3 text-xs" onClick={onPrint}><Printer className="h-4 w-4" /> Packing slip</button>
@@ -173,6 +177,21 @@ function ShipmentPanel({ shipment: s, total, items, events, paid, onPrint, onCan
           </div>
         </div>
       )}
+
+      <Confirm
+        open={confirmStatus !== null}
+        title={confirmStatus ? `Mark ${SHIPMENT_STATUS_LABEL[confirmStatus].toLowerCase()}?` : ""}
+        confirmLabel={confirmStatus ? `Mark ${SHIPMENT_STATUS_LABEL[confirmStatus].toLowerCase()}` : ""}
+        busy={busy}
+        onConfirm={() => confirmStatus && go(confirmStatus)}
+        onClose={() => setConfirmStatus(null)}
+      >
+        <p>
+          Shipment {s.sequence} of {total} from {s.location_name} will be marked{" "}
+          <strong>{confirmStatus && SHIPMENT_STATUS_LABEL[confirmStatus].toLowerCase()}</strong>. The customer sees this on their tracking page.
+        </p>
+        {tracking !== (s.tracking_note ?? "") && <p className="text-muted">Your edited tracking note will be saved with it.</p>}
+      </Confirm>
 
       <div className="mt-4">
         <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Timeline</p>

@@ -52,8 +52,9 @@ export function Overlay({ open, onClose, title, children, side = "center", foote
               "absolute flex flex-col bg-white shadow-lift focus:outline-none",
               side === "right" && "inset-y-0 right-0 w-full max-w-md",
               side === "left" && "inset-y-0 left-0 w-[88%] max-w-sm",
-              side === "center" &&
-                "inset-x-3 top-1/2 max-h-[90vh] -translate-y-1/2 rounded-xl2 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2",
+              // Centred with inset + auto margins, not translate: framer-motion writes an inline
+              // `transform` for its y animation, which would override Tailwind's translate classes.
+              side === "center" && "inset-3 m-auto h-fit max-h-[90vh] rounded-xl2 sm:w-full sm:max-w-lg",
               side === "anchor" && "max-h-[80vh] rounded-xl2",
               className,
             )}

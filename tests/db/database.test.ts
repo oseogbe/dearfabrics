@@ -170,7 +170,7 @@ describe("yardage + pricing rules (DB-enforced)", () => {
 });
 
 describe("orders, payment and stock (DB-enforced)", () => {
-  async function placeOrder(items: { slug: string; yards: number; quantity: number }[]) {
+  async function placeOrder(items: { slug: string; yards: number; quantity: number }[], taxSkew = 0) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const lines: any[] = [];
     for (const it of items) {
@@ -194,7 +194,11 @@ describe("orders, payment and stock (DB-enforced)", () => {
       address: { state: "Lagos", city: "Ikeja", street: "1 Test Road" },
       items: lines.map((l) => ({ product_id: l.id, product_name: l.name, product_slug: l.slug, category_name: l.category_name, location_id: l.location_id, location_name: l.location_name, yards: l.yards, quantity: l.quantity, unit_price: l.unit_price, pricing_unit_yards: l.pricing_unit_yards, discount_per_unit: l.discount_per_unit, campaign_id: l.campaign_id, campaign_name: l.campaign_name, line_total: l.line_total })),
       shipments,
-      totals: { items_subtotal: lines.reduce((s, l) => s + l.line_total, 0), delivery_total: shipments.length * 500000 },
+      totals: (() => {
+        const items = lines.reduce((s, l) => s + l.line_total, 0);
+        const delivery = shipments.length * 500000;
+        return { items_subtotal: items, delivery_total: delivery, tax_total: Math.round((items * 750) / 10_000) + taxSkew };
+      })(),
     };
     const r = await one<{ create_order_tx: { order_id: string; grand_total: number } }>("select create_order_tx($1::jsonb)", [JSON.stringify(payload)]);
     return { ...r.create_order_tx, reference: payload.reference };
@@ -204,8 +208,18 @@ describe("orders, payment and stock (DB-enforced)", () => {
     const o = await placeOrder([{ slug: "ivory-corded-lace", yards: 4, quantity: 1 }, { slug: "sunburst-amber-ankara", yards: 6, quantity: 1 }]);
     const s = await q<{ delivery_fee: number }>("select delivery_fee from shipments where order_id = $1", [o.order_id]);
     expect(s).toHaveLength(2);
-    const order = await one<{ delivery_total: number }>("select delivery_total from orders where id = $1", [o.order_id]);
+    const order = await one<{ items_subtotal: number; delivery_total: number; tax_rate_bps: number; tax_total: number; grand_total: number }>(
+      "select items_subtotal, delivery_total, tax_rate_bps, tax_total, grand_total from orders where id = $1",
+      [o.order_id],
+    );
     expect(order.delivery_total).toBe(1_000_000);
+    expect(order.tax_rate_bps).toBe(750);
+    expect(order.tax_total).toBe(Math.round((order.items_subtotal * 750) / 10_000)); // goods only
+    expect(order.grand_total).toBe(order.items_subtotal + order.delivery_total + order.tax_total);
+  });
+
+  it("rejects an order whose VAT doesn't match the server's calculation", async () => {
+    expect(await failing(() => placeOrder([{ slug: "natural-oat-linen", yards: 3, quantity: 1 }], 1))).toMatch(/TOTALS_MISMATCH/);
   });
 
   it("the yardage trigger rejects 3 yds of Ankara even if a caller bypasses the Edge Function", async () => {

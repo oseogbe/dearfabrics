@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { SunburstMark } from "@/components/brand/Brand";
@@ -10,6 +11,7 @@ export default function Login() {
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ export default function Login() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-cream p-4">
-      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6">
+      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 !rounded-xl p-6">
         <div className="flex flex-col items-center gap-2 text-center">
           <SunburstMark className="h-14" />
           <h1 className="font-display text-3xl font-medium">{recovering ? "Set a new password" : "Admin sign in"}</h1>
@@ -53,11 +55,32 @@ export default function Login() {
         )}
         <div>
           <label htmlFor="password" className="label">{recovering ? "New password" : "Password"}</label>
-          <input id="password" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={recovering ? "new-password" : "current-password"} minLength={8} required />
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              className="input pr-12"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={recovering ? "new-password" : "current-password"}
+              minLength={8}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-muted hover:text-ink"
+              aria-label="Show password"
+              aria-pressed={showPassword}
+              aria-controls="password"
+            >
+              {showPassword ? <EyeOff className="h-5 w-5" aria-hidden /> : <Eye className="h-5 w-5" aria-hidden />}
+            </button>
+          </div>
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
         {info && <p className="text-sm text-muted" role="status">{info}</p>}
-        <button className="btn-primary w-full" disabled={busy}>{busy ? "Please wait…" : recovering ? "Save password" : "Sign in"}</button>
+        <button className="btn-primary w-full !rounded-xl" disabled={busy}>{busy ? "Please wait…" : recovering ? "Save password" : "Sign in"}</button>
         {!recovering && (
           <button
             type="button"

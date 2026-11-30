@@ -13,14 +13,12 @@ const Body = z.discriminatedUnion("action", [
     fullName: z.string().trim().min(1).max(100),
     role: z.enum(["owner", "staff"]),
     password: z.string().min(8).max(72),
-    defaultLocationId: z.string().uuid().nullable().optional(),
   }),
   z.object({
     action: z.literal("update"),
     id: z.string().uuid(),
     role: z.enum(["owner", "staff"]).optional(),
     fullName: z.string().trim().min(1).max(100).optional(),
-    defaultLocationId: z.string().uuid().nullable().optional(),
   }),
   z.object({ action: z.literal("remove"), id: z.string().uuid() }),
 ]);
@@ -65,7 +63,6 @@ Deno.serve(async (req) => {
         email: body.email,
         full_name: body.fullName,
         role: body.role,
-        default_location_id: body.defaultLocationId ?? null,
       });
       if (pErr) {
         await sb.auth.admin.deleteUser(created.user.id);
@@ -77,7 +74,6 @@ Deno.serve(async (req) => {
       const patch: Record<string, unknown> = {};
       if (body.role) patch.role = body.role;
       if (body.fullName) patch.full_name = body.fullName;
-      if (body.defaultLocationId !== undefined) patch.default_location_id = body.defaultLocationId;
       const { error } = await sb.from("profiles").update(patch).eq("id", body.id);
       if (error) return json(req, { error: error.message.replace(/^LAST_OWNER: /, "") }, 400);
       return json(req, { ok: true });

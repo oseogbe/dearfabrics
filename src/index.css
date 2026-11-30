@@ -53,6 +53,11 @@
 }
 
 @layer components {
+  /* Page with a full-bleed background (e.g. bg-cream): fills short screens and runs
+     the colour through the footer's mt-20 gap so it meets the footer edge. */
+  .page-tinted {
+    @apply -mb-20 flex-1 pb-20;
+  }
   .container-site {
     @apply mx-auto w-full max-w-site px-4 sm:px-6 lg:px-10;
   }

@@ -84,7 +84,7 @@ export function useCartPricing(lines: CartLine[]) {
     const totals = computeOrderTotals(
       valid.map((l) => ({ ...l, lineTotal: l.lineTotal })),
       null,
-      { baseDeliveryFee: settingsQ.data?.base_delivery_fee ?? 500000 },
+      { baseDeliveryFee: settingsQ.data?.base_delivery_fee ?? 500000, taxRateBps: settingsQ.data?.tax_rate_bps ?? 750 },
     );
     return {
       lines: priced,
@@ -92,6 +92,10 @@ export function useCartPricing(lines: CartLine[]) {
       hasIssues: priced.some((l) => l.issue),
       isLoading: productsQ.isLoading || settingsQ.isLoading,
       baseDeliveryFee: settingsQ.data?.base_delivery_fee ?? 500000,
+      estimateTexts: {
+        sameCity: settingsQ.data?.delivery_estimate_same_city ?? "1–2 days",
+        otherCity: settingsQ.data?.delivery_estimate_other_city ?? "3–8 days",
+      },
       discountTotal: valid.reduce((s, l) => s + (l.lineTotalBefore - l.lineTotal), 0),
     };
   }, [lines, productsQ.data, productsQ.isLoading, stockQ.data, settingsQ.data, settingsQ.isLoading]);

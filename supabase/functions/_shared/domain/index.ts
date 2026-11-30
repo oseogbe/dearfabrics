@@ -3,6 +3,7 @@ export * from "./yardage.ts";
 export * from "./pricing.ts";
 export * from "./campaigns.ts";
 export * from "./delivery.ts";
+export * from "./tax.ts";
 export * from "./shipments.ts";
 export * from "./stock.ts";
 export * from "./orders.ts";

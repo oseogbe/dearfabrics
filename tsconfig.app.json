@@ -37,7 +37,8 @@
   "include": [
     "src",
     "tests",
-    "supabase/functions/_shared/domain"
+    "supabase/functions/_shared/domain",
+    "supabase/functions/_shared/emails"
   ],
   "exclude": [
     "tests/db"

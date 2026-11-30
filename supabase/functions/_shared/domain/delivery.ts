@@ -36,3 +36,40 @@ export function calculateShipmentFee(
 ): number {
   return Math.max(0, Math.round(settings.baseDeliveryFee));
 }
+
+// ── Delivery estimates ──────────────────────────────────────────────────────
+// Owner rule: same city as the customer → 1–2 days; anywhere else → 3–8 days (both editable
+// in settings). "Same city" means the customer's state is the state the item ships from
+// (e.g. an Ikeja, Lagos State address and the Lagos store). The typed city/LGA is not used.
+
+export interface EstimateTexts {
+  sameCity: string;
+  otherCity: string;
+}
+
+export interface OriginPlace {
+  name: string;
+  state: string;
+}
+
+const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+export function isSameCity(origin: OriginPlace, address: Pick<DeliveryAddress, "state" | "city"> | null): boolean {
+  const state = norm(address?.state);
+  return state !== "" && state === norm(origin.state);
+}
+
+/** The estimate for one shipment, or null until the customer has picked their state. */
+export function deliveryEstimate(
+  origin: OriginPlace,
+  address: Pick<DeliveryAddress, "state" | "city"> | null,
+  texts: EstimateTexts,
+): string | null {
+  if (!norm(address?.state)) return null;
+  return isSameCity(origin, address) ? texts.sameCity : texts.otherCity;
+}
+
+/** Before the address is known: "1–2 days within Lagos, 3–8 days elsewhere". */
+export function estimateSummary(origin: OriginPlace, texts: EstimateTexts): string {
+  return `${texts.sameCity} within ${origin.name}, ${texts.otherCity} elsewhere`;
+}

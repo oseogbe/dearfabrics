@@ -19,7 +19,6 @@ export interface Location {
   state: string;
   lat: number | null;
   lng: number | null;
-  delivery_estimate_text: string | null;
   sort_order: number;
   is_active: boolean;
   created_at: string;
@@ -63,7 +62,7 @@ export interface StorefrontProduct {
   location_name: string;
   location_slug: string;
   location_sort_order: number;
-  delivery_estimate_text: string | null;
+  location_state: string;
   discount_per_unit: number;
   effective_unit_price: number;
   effective_price_per_yard: number;
@@ -154,6 +153,10 @@ export interface Settings {
   facebook_url: string | null;
   tiktok_url: string | null;
   base_delivery_fee: number;
+  /** basis points: 750 = 7.5% VAT */
+  tax_rate_bps: number;
+  delivery_estimate_same_city: string;
+  delivery_estimate_other_city: string;
   pending_order_ttl_minutes: number;
   notification_emails: string[];
 }
@@ -205,6 +208,8 @@ export interface PublicOrder {
   items_subtotal: number;
   discount_total: number;
   delivery_total: number;
+  tax_rate_bps: number;
+  tax_total: number;
   grand_total: number;
   shipments: PublicShipment[];
   events: PublicEvent[];
@@ -225,6 +230,8 @@ export interface Order {
   items_subtotal: number;
   discount_total: number;
   delivery_total: number;
+  tax_rate_bps: number;
+  tax_total: number;
   grand_total: number;
   payment_status: PaymentStatus;
   paystack_reference: string | null;
@@ -293,6 +300,5 @@ export interface Profile {
   email: string;
   full_name: string | null;
   role: Role;
-  default_location_id: string | null;
   created_at: string;
 }

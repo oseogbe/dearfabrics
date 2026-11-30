@@ -45,6 +45,10 @@ test("two-location order: checkout → pay → admin → partial delivery → tr
   await page.getByLabel("Phone", { exact: true }).fill("0803 123 4567");
   await page.getByLabel("State").selectOption("Lagos");
   await page.getByLabel("City / LGA").fill("Ikeja");
+  // VAT line, and per-shipment delivery times once the address is known (customer is in Lagos)
+  await expect(page.locator("dl div").filter({ hasText: "VAT (7.5%)" })).toBeVisible();
+  await expect(page.getByText(/Ships from Lagos/).locator("..").locator("..")).toContainText("Est. delivery 1–2 days");
+  await expect(page.getByText(/Ships from Kano/).locator("..").locator("..")).toContainText("Est. delivery 3–8 days");
   await page.getByLabel("Street address").fill("12 Allen Avenue");
 
   // 3. pay (Paystack test mode)

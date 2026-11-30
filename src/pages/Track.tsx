@@ -21,7 +21,7 @@ export default function Track() {
 
   const order = m.data;
   return (
-    <div className="bg-cream">
+    <div className="page-tinted bg-cream">
       <Seo title="Track your order" description="Track your Dear Fabrics order with your order number and email or phone." path="/track" />
       <div className="container-site max-w-3xl space-y-6 py-10 sm:py-16">
         <div>

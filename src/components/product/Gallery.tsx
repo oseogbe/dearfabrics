@@ -90,7 +90,7 @@ export function Gallery({ images, name, placeholderColor }: { images: ProductIma
         </button>
       </div>
 
-      <Overlay open={viewer} onClose={() => setViewer(false)} title={`${name}: zoom`} className="!inset-0 !max-h-none !w-full !max-w-none !translate-x-0 !translate-y-0 !rounded-none sm:!left-0 sm:!top-0">
+      <Overlay open={viewer} onClose={() => setViewer(false)} title={`${name}: zoom`} className="!inset-0 !m-0 !h-full !max-h-none !w-full !max-w-none !rounded-none">
         <ZoomViewer img={images[index]} alt={images[index].alt ?? name} />
       </Overlay>
     </div>

@@ -27,11 +27,11 @@ export default function Orders() {
 
   const exportCsv = () =>
     downloadCsv("orders.csv", [
-      ["Order", "Date", "Customer", "Email", "Phone", "State", "City", "Payment", "Fulfilment", "Shipments", "Items (₦)", "Delivery (₦)", "Total (₦)", "Refunded (₦)"],
+      ["Order", "Date", "Customer", "Email", "Phone", "State", "City", "Payment", "Fulfilment", "Shipments", "Items (₦)", "Delivery (₦)", "VAT (₦)", "Total (₦)", "Refunded (₦)"],
       ...rows.map((o) => [
         o.order_number, o.created_at, o.customer_name, o.email, o.phone, o.address_state, o.address_city, o.payment_status,
         fulfilmentSummary(o.shipments.map((s) => s.status), o.payment_status), o.shipments.map((s) => s.location_name).join(" + "),
-        o.items_subtotal / 100, o.delivery_total / 100, o.grand_total / 100, o.refunded_amount / 100,
+        o.items_subtotal / 100, o.delivery_total / 100, o.tax_total / 100, o.grand_total / 100, o.refunded_amount / 100,
       ]),
     ]);
 

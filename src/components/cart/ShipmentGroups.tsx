@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import { QuantityStepper } from "../ui/bits";
 import { formatNaira, pluralize } from "@/lib/format";
 import { bestSrc } from "@/lib/images";
-import { useActiveLocations, type PricedCartLine } from "@/lib/queries";
+import { useActiveLocations, useSettings, type PricedCartLine } from "@/lib/queries";
 import { useCart } from "@/store/cart";
 import { yardageOptionLabel } from "@domain/yardage.ts";
 import type { PricedShipment } from "@domain/shipments.ts";
+import { deliveryEstimate, estimateSummary } from "@domain/delivery.ts";
+import { formatTaxRate } from "@domain/tax.ts";
 
 export function MultiShipmentNotice({ count }: { count: number }) {
   if (count < 2) return null;
@@ -25,15 +27,25 @@ export function ShipmentGroups({
   issues = [],
   editable = true,
   compact = false,
+  address = null,
 }: {
   shipments: PricedShipment<PricedCartLine>[];
   issues?: PricedCartLine[];
   editable?: boolean;
   compact?: boolean;
+  /** Customer's state once known (checkout), for a precise estimate per shipment. */
+  address?: { state: string; city: string } | null;
 }) {
   const { setQuantity, remove } = useCart();
   const locations = useActiveLocations();
-  const estimate = (id: string) => locations.data?.find((l) => l.id === id)?.delivery_estimate_text;
+  const settings = useSettings().data;
+  const texts = { sameCity: settings?.delivery_estimate_same_city ?? "1–2 days", otherCity: settings?.delivery_estimate_other_city ?? "3–8 days" };
+  const estimate = (id: string) => {
+    const loc = locations.data?.find((l) => l.id === id);
+    if (!loc) return null;
+    const exact = deliveryEstimate(loc, address, texts);
+    return exact ? `Est. delivery ${exact}` : `Est. ${estimateSummary(loc, texts)}`;
+  };
 
   return (
     <div className="space-y-4">
@@ -44,7 +56,7 @@ export function ShipmentGroups({
               <Package className="h-4 w-4 text-amber-deep" aria-hidden />
               Shipment {i + 1} of {shipments.length} · Ships from {s.locationName}
             </h3>
-            {estimate(s.locationId) && <span className="text-xs text-muted">Est. {estimate(s.locationId)}</span>}
+            {estimate(s.locationId) && <span className="text-xs text-muted">{estimate(s.locationId)}</span>}
           </header>
           <ul className="divide-y divide-line">
             {s.items.map((l) => (
@@ -138,6 +150,8 @@ export function OrderSummaryRows({
   deliveryTotal,
   shipmentCount,
   baseFee,
+  taxTotal,
+  taxRateBps,
   grandTotal,
 }: {
   itemsSubtotal: number;
@@ -145,6 +159,8 @@ export function OrderSummaryRows({
   deliveryTotal: number;
   shipmentCount: number;
   baseFee: number;
+  taxTotal: number;
+  taxRateBps: number;
   grandTotal: number;
 }) {
   const allBase = deliveryTotal === shipmentCount * baseFee;
@@ -166,6 +182,12 @@ export function OrderSummaryRows({
             Delivery ({allBase ? `${pluralize(shipmentCount, "shipment")} × ${formatNaira(baseFee)}` : pluralize(shipmentCount, "shipment")})
           </dt>
           <dd className="tabular-nums">{formatNaira(deliveryTotal)}</dd>
+        </div>
+      )}
+      {taxTotal > 0 && (
+        <div className="flex justify-between">
+          <dt className="text-muted">VAT ({formatTaxRate(taxRateBps)})</dt>
+          <dd className="tabular-nums">{formatNaira(taxTotal)}</dd>
         </div>
       )}
       <div className="flex justify-between border-t border-line pt-3 text-base font-semibold">

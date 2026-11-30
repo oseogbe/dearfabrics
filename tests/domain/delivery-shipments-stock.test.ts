@@ -12,7 +12,7 @@ import {
 } from "@domain/index.ts";
 import { makeLocation } from "../fixtures";
 
-const settings = { baseDeliveryFee: 500_000 }; // ₦5,000
+const settings = { baseDeliveryFee: 500_000, taxRateBps: 0 }; // ₦5,000, VAT tested separately
 const address = { state: "Fixture State", city: "Fixture LGA", street: "1 Test Road" };
 const A = makeLocation();
 const B = makeLocation();
