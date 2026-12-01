@@ -24,8 +24,4 @@ export default defineConfig({
     include: ["tests/**/*.test.{ts,tsx}"],
     exclude: ["tests/db/**", "node_modules/**"],
   },
-  server: {
-    // Cloudflare quick tunnels issue a new *.trycloudflare.com host on each run.
-    allowedHosts: [".trycloudflare.com"],
-  },
 });
