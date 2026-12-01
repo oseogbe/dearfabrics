@@ -2,12 +2,18 @@ import clsx from "clsx";
 import { CheckCircle2, Circle, Package, Truck } from "lucide-react";
 import { Badge } from "../ui/bits";
 import { formatDateTime, formatNaira, pluralize } from "@/lib/format";
-import type { PublicOrder, PublicShipment } from "@/lib/types";
+import type { PublicOrder, PublicOrderItem, PublicShipment } from "@/lib/types";
 import { fulfilmentSummary, SHIPMENT_STATUS_LABEL } from "@domain/orders.ts";
 import { yardageOptionLabel } from "@domain/yardage.ts";
 import { formatTaxRate } from "@domain/tax.ts";
 
 const STEPS = ["processing", "shipped", "delivered"] as const;
+
+/** The line's campaign saving, from the stored snapshot (plain arithmetic: never throws on old data). */
+function itemSaving(i: PublicOrderItem): number {
+  if (i.discount_per_unit <= 0 || i.pricing_unit_yards <= 0) return 0;
+  return Math.round(i.discount_per_unit * (i.yards / i.pricing_unit_yards) * i.quantity);
+}
 
 export function fulfilmentOf(o: PublicOrder) {
   return fulfilmentSummary(o.shipments.map((s) => s.status), o.payment_status);
@@ -58,19 +64,34 @@ export function PublicShipments({ order }: { order: PublicOrder }) {
             )}
             {s.tracking_note && <p className="rounded-lg bg-cream px-3 py-2 text-sm"><span className="font-semibold">Tracking:</span> {s.tracking_note}</p>}
             <ul className="divide-y divide-line">
-              {s.items.map((i, idx) => (
-                <li key={idx} className="flex items-center gap-3 py-3">
-                  {i.image_url && <img src={i.image_url} alt="" className="h-16 w-[52px] rounded-lg object-cover" />}
-                  <div className="min-w-0 flex-1">
-                    <p className="item-name text-lg">{i.product_name}</p>
-                    <p className="text-xs text-muted">
-                      {yardageOptionLabel({ pricingUnitYards: i.pricing_unit_yards }, i.yards)} × {i.quantity}
-                      {i.campaign_name && i.discount_per_unit > 0 && <> · {i.campaign_name}</>}
-                    </p>
-                  </div>
-                  <p className="text-sm font-semibold tabular-nums">{formatNaira(i.line_total)}</p>
-                </li>
-              ))}
+              {s.items.map((i, idx) => {
+                const saving = itemSaving(i);
+                return (
+                  <li key={idx} className="flex items-center gap-3 py-3">
+                    {i.image_url && <img src={i.image_url} alt="" className="h-16 w-[52px] rounded-lg object-cover" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="item-name text-lg">{i.product_name}</p>
+                      <p className="text-xs text-muted">
+                        {yardageOptionLabel({ pricingUnitYards: i.pricing_unit_yards }, i.yards)} × {i.quantity}
+                      </p>
+                      {saving > 0 && (
+                        <p className="mt-0.5 text-xs font-medium text-amber-deep">
+                          {i.campaign_name ?? "Sale"}: −{formatNaira(saving)}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-semibold tabular-nums">{formatNaira(i.line_total)}</p>
+                      {saving > 0 && (
+                        <p className="text-xs text-muted tabular-nums">
+                          <span className="sr-only">Was </span>
+                          <s>{formatNaira(i.line_total + saving)}</s>
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
             <div className="flex justify-between border-t border-line pt-3 text-sm text-muted">
               <span>Delivery from {s.location_name}</span>
@@ -100,7 +121,7 @@ export function PublicTotals({ order }: { order: PublicOrder }) {
       <div className="flex justify-between"><dt className="text-muted">Items</dt><dd className="tabular-nums">{formatNaira(order.items_subtotal)}</dd></div>
       <div className="flex justify-between"><dt className="text-muted">Delivery ({pluralize(n, "shipment")})</dt><dd className="tabular-nums">{formatNaira(order.delivery_total)}</dd></div>
       {order.tax_total > 0 && <div className="flex justify-between"><dt className="text-muted">VAT ({formatTaxRate(order.tax_rate_bps)})</dt><dd className="tabular-nums">{formatNaira(order.tax_total)}</dd></div>}
-      {order.discount_total > 0 && <div className="flex justify-between text-amber-deep"><dt>You saved</dt><dd className="tabular-nums">{formatNaira(order.discount_total)}</dd></div>}
+      {order.discount_total > 0 && <div className="flex justify-between gap-4 text-amber-deep"><dt>Sale savings <span className="text-xs">(already taken off items)</span></dt><dd className="tabular-nums">{formatNaira(order.discount_total)}</dd></div>}
       <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatNaira(order.grand_total)}</dd></div>
     </dl>
   );

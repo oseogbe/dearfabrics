@@ -214,6 +214,13 @@ Replies go to the store's contact email (`hi@dearfabrics.com`). Sends are idempo
 a status poll racing each other can't send twice. If Resend is down or not configured, the order still completes and
 the error is logged.
 
+**Test real sends locally with Mailpit.** The local Supabase stack already runs Mailpit (inbox at
+<http://localhost:54324>). With `MAILPIT_URL=http://supabase_inbucket_dearfabrics:8025` in
+`supabase/functions/.env`, every order email goes to that inbox through Mailpit's send API instead of Resend, so
+no Resend key is needed. Restart `npm run functions:serve` after changing the file, place an order, pay, and both
+emails (customer confirmation and the staff alert, if Settings has notification emails) appear in Mailpit. Never
+set `MAILPIT_URL` in production secrets: it takes priority over Resend.
+
 Edit the design with the live preview: run `npm run dev` (the preview loads the logo and product images from
 http://localhost:5173) and `npm run email:dev`, then open <http://localhost:3001>. The template
 uses inline styles, so the same file renders in the browser preview, in tests, and in the Deno Edge Functions
