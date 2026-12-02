@@ -30,14 +30,11 @@ Slide copy and links live in `HERO_SLIDES` in `src/pages/Home.tsx`.
 | `hero-slide-ankara` | `public/images/hero/slides/ankara-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/ankara-4x3-{800,1200}.webp` | `bb5d757a-4492-4edc-ab7a-35b731c93ab1` | high/2k | Woman walking in a geometric Ankara off-shoulder dress with bell sleeves and matching wrap, terracotta backdrop. | Generated placeholder (editorial) |
 | `hero-slide-chiffon` | `public/images/hero/slides/chiffon-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/chiffon-4x3-{800,1200}.webp` | `7d71104d-eb7f-44cc-a70b-8d657009810d` | high/2k | Woman seated on a plaster plinth in a draped saffron adire-style silk kaftan, sand arched alcove. | Generated placeholder (editorial) |
 
-The older single-image hero files (`hero-16x9`, `hero-4x5` below) are no longer shown on the home page; `hero-16x9` still feeds the Open Graph share image.
-
-## Home hero & share image (previous single hero)
+## Share image
 
 | Image | File(s) | Higgsfield job | Quality | Prompt / edit | Status |
 | --- | --- | --- | --- | --- | --- |
-| `hero-16x9` | `public/images/hero/home-hero-16x9-{1280,1920}.webp`<br>`public/images/og/dear-fabrics-og.jpg` | `6f051e9e-eed9-4175-a1cd-6ebdd8f934d0` | medium/2k | Layered Ankara, ivory lace and blush chiffon still life; calm space for headline text. | Generated placeholder (editorial) |
-| `hero-4x5` | `public/images/hero/home-hero-4x5-{800,1200}.webp` | `4c338104-1bb4-47e2-b85f-5761ab261bdc` | medium/2k | Layered Ankara, ivory lace and blush chiffon still life; calm space for headline text. | Generated placeholder (editorial) |
+| `hero-16x9` | `public/images/og/dear-fabrics-og.jpg` | `6f051e9e-eed9-4175-a1cd-6ebdd8f934d0` | medium/2k | Layered Ankara, ivory lace and blush chiffon still life (the earlier home hero, now used only for the Open Graph image). | Generated placeholder (editorial) |
 
 ## Categories
 

@@ -61,7 +61,6 @@ def export(raw_name: str, ratio: float, targets: list[tuple[str, int]]) -> None:
 
 R169, R45, R11 = 16 / 9, 4 / 5, 1.0
 
-export("hero-16x9", R169, [("hero/home-hero-16x9-1280.webp", 1280), ("hero/home-hero-16x9-1920.webp", 1920)])
 # Home hero carousel: 21:9 banners (subject on the right half, text space on the left) plus a
 # 4:3 phone crop centred on the subject. `cx` = horizontal centre of the subject, 0-1.
 R219, R43 = 21 / 9, 4 / 3
@@ -79,7 +78,6 @@ for slug, cx in HERO_SLIDES.items():
     for w in (800, 1200):
         save_webp(phone, OUT / "hero" / "slides" / f"{slug}-4x3-{w}.webp", w, R43)
 
-export("hero-4x5", R45, [("hero/home-hero-4x5-800.webp", 800), ("hero/home-hero-4x5-1200.webp", 1200)])
 
 for slug in ["lace", "ankara", "chiffon", "linen", "mens-fabrics"]:
     export(f"cat-{slug}-tile", R11, [(f"categories/{slug}-tile.webp", 800)])
@@ -102,7 +100,7 @@ for raw in sorted(RAW.glob("product-*.png")):
     name = raw.stem.removeprefix("product-")  # <slug>-<n>
     export(raw.stem, R45, [(f"products/{name}-{w}.webp", w) for w in (400, 800, 1600)])
 
-# Open Graph share image (1200x630 JPEG) from the hero
+# Open Graph share image (1200x630 JPEG) from the earlier still-life hero generation
 hero = RAW / "hero-16x9.png"
 if hero.exists():
     og = crop_to(Image.open(hero).convert("RGB"), 1200 / 630).resize((1200, 630), Image.LANCZOS)
