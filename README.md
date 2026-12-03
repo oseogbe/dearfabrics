@@ -28,13 +28,18 @@ Prerequisites: Node 20+, Docker Desktop (running), Git.
 
 ```bash
 npm install
-npx supabase start            # Postgres, Auth, Storage, Edge runtime; applies migrations + seed
+npm run db:start              # Postgres, Auth, Storage, Edge runtime; applies migrations + seed
 cp .env.example .env.local    # fill VITE_SUPABASE_ANON_KEY from `npx supabase status`
 cp supabase/functions/.env.example supabase/functions/.env
 npm run paystack:mock         # (terminal 2) local Paystack stand-in, see §5
 npm run functions:serve       # (terminal 3) Edge Functions
 npm run dev                   # (terminal 4) http://localhost:5173
 ```
+
+Stop the local stack with `npm run db:stop` (data is kept in Docker volumes). `db:start` also
+turns off the Supabase CLI's default `unless-stopped` restart policy, so the stack never starts
+on boot. Don't use Docker Desktop's Stop button on the `dearfabrics` group: the CLI's containers
+aren't real Compose services, so that button just spins.
 
 Create the first **owner** account (once):
 
