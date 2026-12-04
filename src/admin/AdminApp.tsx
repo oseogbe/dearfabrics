@@ -101,7 +101,6 @@ function Protected() {
           <Route path="campaigns/:id" element={<CampaignEdit />} />
           <Route path="customers" element={<Customers />} />
           <Route path="content" element={<Homepage />} />
-          <Route path="homepage" element={<Navigate to="/admin/content" replace />} />
           <Route path="settings" element={ownerOnly(<Settings />)} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
