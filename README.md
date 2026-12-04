@@ -12,7 +12,7 @@ src/                       storefront (/) and admin (/admin/*, lazy-loaded)
 src/lib/api/               the ONLY layer that talks to Supabase (swap providers here)
 supabase/migrations/       schema, RLS, pricing view, order/payment + admin functions
 supabase/seed.sql          demo data (3 locations, 5 categories, 20 products, 2 campaigns)
-supabase/functions/        create-order · paystack-webhook · order-status · admin-staff
+supabase/functions/        create-order · paystack-webhook · order-status · admin-staff · enhance-image
 supabase/functions/_shared/domain/   pure TS rules shared by browser AND server (yardage, pricing, delivery, campaigns)
 tests/                     Vitest unit/component tests; tests/db = integration tests against local Postgres
 e2e/                       Playwright happy path
@@ -77,7 +77,7 @@ npm run build       # production build + sitemap
 | `VITE_SUPABASE_URL` | `https://xyz.supabase.co` | Project URL |
 | `VITE_SUPABASE_ANON_KEY` | `eyJ…` | anon/publishable key (protected by RLS) |
 | `VITE_PAYSTACK_PUBLIC_KEY` | `pk_test_…` / `pk_live_…` | Public key only; also drives the admin "test/live" badge |
-| `VITE_SITE_URL` | `https://dearfabrics.ng` | Canonical URLs, sitemap, WhatsApp links |
+| `VITE_SITE_URL` | `https://dearfabrics.com` | Canonical URLs, sitemap, WhatsApp links |
 
 **Edge Functions** (Supabase secrets; NEVER in the front end):
 
@@ -85,10 +85,13 @@ npm run build       # production build + sitemap
 | --- | --- |
 | `PAYSTACK_SECRET_KEY` | `sk_test_…` or `sk_live_…` |
 | `SITE_URL` | Where Paystack sends customers back (`/order/:id`) |
-| `ALLOWED_ORIGINS` | Comma-separated site origins for CORS (e.g. `https://dearfabrics.ng`) |
+| `ALLOWED_ORIGINS` | Comma-separated site origins for CORS (e.g. `https://dearfabrics.com`) |
 | `RESEND_API_KEY` | Resend API key for order emails (see §4b). Without it, emails are skipped and logged |
 | `EMAIL_FROM` | `Dear Fabrics <orders@dearfabrics.com>` (must be on a domain verified in Resend) |
 | `PAYSTACK_API_BASE` | **Local dev only:** points at the Paystack mock. Leave unset in production |
+| `HIGGSFIELD_API_KEY_ID` / `HIGGSFIELD_API_KEY_SECRET` | Optional: AI photo enhancement (see §5 *Enhance product photos*). Without them the Enhance tool still corrects colour, but can't clean backgrounds |
+| `HIGGSFIELD_EDIT_MODEL` | Optional, default `alibaba/qwen-image-3/edit` |
+| `HIGGSFIELD_API_BASE` | **Local dev only:** points at the Higgsfield mock. Leave unset in production |
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically.
 
@@ -118,6 +121,7 @@ npm run build       # production build + sitemap
    npx supabase functions deploy order-status --no-verify-jwt
    npx supabase functions deploy paystack-webhook --no-verify-jwt
    npx supabase functions deploy admin-staff --no-verify-jwt
+   npx supabase functions deploy enhance-image --no-verify-jwt
    ```
    (`--no-verify-jwt`: these functions authenticate themselves; the webhook uses Paystack's signature.)
 6. Create the owner: `SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=… node scripts/create-admin.mjs …`
@@ -296,8 +300,54 @@ Admin → **Campaigns → New campaign**:
   "Placeholder" images**: every demo product photo is a generated placeholder (see `IMAGES.md`).
 - **Category tile/banner:** Admin → Categories → edit → choose images (resized to 1:1 / 16:9).
 - **Campaign banners:** in the campaign form (16:9 desktop + 4:5 mobile).
-- **Home hero / About images** are static files in `public/images/hero` and `public/images/about`:
-  replace the files (same names and sizes, see `docs/image-style.md`) and redeploy.
+- **Home hero slides, "Our story" and About photos:** Admin → **Homepage** (see below). No redeploy needed.
+- The Open Graph share image (`public/images/og/`) is still a static file: replace it and redeploy.
+
+### Homepage
+
+Admin → **Homepage** (any admin):
+- **Hero slides:** add, edit, reorder (arrows), hide/show (eye) or delete. Each slide has an image, a small line
+  above the headline, a two-line headline, a sentence, a button (text + link) and an optional second button.
+  Links are a page on this site (`/shop/lace`) or a full `https://` address.
+- Choosing a slide image opens two crops of the same photo: **21:9** for computers and tablets (keep the subject
+  on the right; the text sits on the left) and **4:3** for phones. *Use a different phone image* replaces only the
+  phone crop. Images are resized in the browser (1280/1920/2560 and 800/1200 px WebP) and stored in Supabase Storage.
+- While a campaign is live, its name is added as a second button on the first visible slide.
+- **Story & About photos:** the home page's "Our story" photo (4:5) and close-up (1:1), and the About page photo (4:5).
+  Replace one by choosing a photo and cropping it; edit the alt text in place.
+- If every slide is hidden, the home page starts at the campaign banner / category showcase.
+- The launch slides and photos are the files in `public/images/hero` and `public/images/about` (migration 9 points
+  to them). Replacing one in the admin never deletes those files.
+
+### Enhance product photos (AI background clean-up)
+
+Admin → Products → (product) → Photos: **✨** on a photo enhances a copy of it, and **Enhance…** in the crop
+step enhances a new upload. The owner's rule is built into the tool: AI may only clean up or replace the
+**background**; it must never redraw the fabric or anything sold.
+
+- **Clean up the background** (AI, Higgsfield credit): the model is asked to paint everything except the fabric
+  in a flat key colour. The browser uses that only as a *mask* and builds the result from **your photo's own
+  pixels** on a plain off-white backdrop; the AI's pixels are thrown away. If the AI moved or reshaped the fabric,
+  or found no fabric, the result is refused. Option: keep the table/stand the fabric rests on.
+- **White balance & exposure** (free, in the browser): a gentle, capped correction measured from the background,
+  never from the fabric, plus Warmth/Brightness sliders.
+- **Fit the whole photo in 4:5** (free): extends the plain backdrop instead of cropping.
+- Before/after side by side; **Approve** adds a new photo marked *Enhanced* (the original stays until you delete
+  it); **Discard** changes nothing. Check the colour against the real fabric before approving.
+- The dialog shows whether AI is available: *AI enhancement is available*, or *Enhancement unavailable* with the
+  reason (not set up, key rejected, credits exhausted, Higgsfield unreachable). Higgsfield has no balance API, so
+  "credits exhausted" is shown after a job is refused for insufficient balance, until a later job succeeds.
+
+Set up (once):
+1. Create an API key at <https://console.higgsfield.ai> (API keys) and add funds there. API usage is billed from
+   that pay-as-you-go balance, separately from a Higgsfield web subscription.
+2. `npx supabase secrets set HIGGSFIELD_API_KEY_ID=… HIGGSFIELD_API_KEY_SECRET=…`
+3. `npx supabase functions deploy enhance-image --no-verify-jwt`
+
+Try it locally without credits: `npm run higgsfield:mock`, then in `supabase/functions/.env` set
+`HIGGSFIELD_API_KEY_ID=mock`, `HIGGSFIELD_API_KEY_SECRET=mock`, `HIGGSFIELD_API_BASE=http://host.docker.internal:4020`
+and restart `npm run functions:serve`. The mock keys out the background by colour instead of AI, so it works
+best on photos with a plain background. `MOCK_HIGGSFIELD_MODE=no_credits` shows the "credits exhausted" notice.
 
 ### Contact details, WhatsApp, socials
 

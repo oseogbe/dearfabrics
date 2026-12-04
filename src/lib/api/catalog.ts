@@ -1,7 +1,7 @@
 // Storefront catalogue reads. The ONLY module the shop pages use to talk to the backend.
 import { db } from "../publicClient";
 import { unwrap } from "./errors";
-import type { Category, Location, ProductDetail, ProductImage, Settings, StorefrontProduct } from "../types";
+import type { Category, HomeSlide, Location, ProductDetail, ProductImage, Settings, SiteImage, SiteImageKey, StorefrontProduct } from "../types";
 
 export const PAGE_SIZE = 12;
 
@@ -107,4 +107,15 @@ export async function getCartProducts(ids: string[]): Promise<StorefrontProduct[
 export async function subscribeNewsletter(email: string): Promise<void> {
   const { error } = await db.from("newsletter_subscribers").insert({ email: email.trim().toLowerCase() });
   if (error && error.code !== "23505") throw new Error("We couldn't subscribe you. Please try again.");
+}
+
+/** Active hero slides, in order (Admin → Homepage). */
+export async function listHomeSlides(): Promise<HomeSlide[]> {
+  return unwrap(await db.from("home_slides").select("*").eq("is_active", true).order("sort_order")) as HomeSlide[];
+}
+
+/** Editorial images keyed by slot (home story collage, About hero). */
+export async function getSiteImages(): Promise<Partial<Record<SiteImageKey, SiteImage>>> {
+  const rows = unwrap(await db.from("site_images").select("*")) as SiteImage[];
+  return Object.fromEntries(rows.map((r) => [r.key, r]));
 }

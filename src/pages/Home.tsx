@@ -6,58 +6,34 @@ import { RayLines } from "@/components/brand/Brand";
 import { useMemo } from "react";
 import { FabricShowcase, FabricShowcaseSkeleton } from "@/components/home/FabricShowcase";
 import { HeroCarousel, heroSrcSets, type HeroSlide } from "@/components/home/HeroCarousel";
+import type { HomeSlide } from "@/lib/types";
 import { CampaignBanner } from "@/components/campaign/CampaignBanner";
 import { ProductGrid, ProductGridSkeleton } from "@/components/product/ProductCard";
 import { Img } from "@/components/ui/Img";
 import { SectionTitle } from "@/components/ui/bits";
 import { whatsappLink } from "@/lib/format";
-import { useCategories, useLiveCampaigns, useProducts, useSettings } from "@/lib/queries";
+import { useCategories, useHomeSlides, useLiveCampaigns, useProducts, useSettings, useSiteImages } from "@/lib/queries";
 import { Seo } from "@/lib/seo";
 
-/** Home hero slides. Images: public/images/hero/slides/<id>-{21x9,4x3}-<w>.webp (see IMAGES.md). */
-const HERO_SLIDES: HeroSlide[] = [
-  {
-    id: "lace",
-    kicker: "…fabrics, for every moment",
-    lines: ["Cut to your length.", "Made to be remembered."],
-    sentence: "Lace, Ankara, chiffon, linen and men's fabrics, chosen for colour, drape and texture, and delivered across Nigeria.",
-    cta: { label: "Shop fabrics", to: "/shop" },
-    secondary: { label: "Shop lace", to: "/shop/lace" },
-    alt: "A woman in a champagne-gold beaded lace gown with a sheer crystal-studded train",
-  },
-  {
-    id: "aso-ebi",
-    kicker: "Aso-ebi, made easy",
-    lines: ["One fabric.", "The whole celebration."],
-    sentence: "Matching lace and aso-oke by the yard for engagements, weddings and every family occasion.",
-    cta: { label: "Shop lace", to: "/shop/lace" },
-    alt: "A couple in matching sage-green lace, agbada and aso-oke gele",
-  },
-  {
-    id: "mens",
-    kicker: "Men's fabrics",
-    lines: ["Tailored for", "the big day."],
-    sentence: "Cashmere-wool blends, shadda brocade, senator and atiku cotton, in the colours your tailor asks for.",
-    cta: { label: "Shop men's fabrics", to: "/shop/mens-fabrics" },
-    alt: "A man seated in a chocolate-brown agbada with an embroidered chest panel",
-  },
-  {
-    id: "ankara",
-    kicker: "Ankara",
-    lines: ["Bold prints.", "Brighter moments."],
-    sentence: "Wax prints in amber, indigo, terracotta and emerald, sold by the yard and ready for your tailor.",
-    cta: { label: "Shop Ankara", to: "/shop/ankara" },
-    alt: "A woman walking in a bold geometric Ankara dress with bell sleeves and a matching head wrap",
-  },
-  {
-    id: "chiffon",
-    kicker: "Chiffon & silk",
-    lines: ["Light enough", "to move with you."],
-    sentence: "Flowing chiffon for kaftans, boubous and wrap dresses that catch the breeze.",
-    cta: { label: "Shop chiffon", to: "/shop/chiffon" },
-    alt: "A woman seated in a draped saffron tie-dye silk kaftan",
-  },
-];
+/** Built-in images, used if the database row is missing (Admin → Homepage edits the real ones). */
+const STORY_FALLBACK = {
+  main: { url: "/images/about/brand-story-4x5-800.webp", alt: "Hands measuring a length of ivory lace on a tailor's table" },
+  detail: { url: "/images/about/brand-story-lace-1x1-600.webp", alt: "Close-up of the ivory lace's floral pattern" },
+};
+
+function toHeroSlide(s: HomeSlide): HeroSlide {
+  return {
+    id: s.id,
+    kicker: s.kicker,
+    lines: [s.headline_1, s.headline_2],
+    sentence: s.sentence,
+    cta: { label: s.button_label, to: s.button_link },
+    secondary: s.secondary_label && s.secondary_link ? { label: s.secondary_label, to: s.secondary_link } : undefined,
+    alt: s.alt,
+    desktop: s.desktop_variants,
+    mobile: s.mobile_variants,
+  };
+}
 
 export default function Home() {
   const campaigns = useLiveCampaigns();
@@ -65,27 +41,35 @@ export default function Home() {
   const newest = useProducts({ sort: "newest", limit: 8 });
   const popular = useProducts({ sort: "popular", limit: 4 });
   const settings = useSettings().data;
+  const homeSlides = useHomeSlides();
+  const siteImages = useSiteImages().data;
   const featuredCampaign = campaigns.data?.[0];
   // The live campaign takes slide 1's secondary button.
-  const slides = useMemo(
-    () =>
-      featuredCampaign
-        ? [{ ...HERO_SLIDES[0], secondary: { label: featuredCampaign.name, to: `/sale/${featuredCampaign.slug}` } }, ...HERO_SLIDES.slice(1)]
-        : HERO_SLIDES,
-    [featuredCampaign],
-  );
-  const hero = heroSrcSets(HERO_SLIDES[0].id);
+  const slides = useMemo(() => {
+    const list = (homeSlides.data ?? []).map(toHeroSlide);
+    if (!featuredCampaign || list.length === 0) return list;
+    return [{ ...list[0], secondary: { label: featuredCampaign.name, to: `/sale/${featuredCampaign.slug}` } }, ...list.slice(1)];
+  }, [homeSlides.data, featuredCampaign]);
+  const hero = slides[0] ? heroSrcSets(slides[0]) : null;
+  const storyMain = siteImages?.home_story_main ?? STORY_FALLBACK.main;
+  const storyDetail = siteImages?.home_story_detail ?? STORY_FALLBACK.detail;
   const wa = whatsappLink(settings?.whatsapp_number, "Hello Dear Fabrics! I'd like help choosing a fabric.");
 
   return (
     <>
       <Seo path="/" />
-      <Helmet>
-        <link rel="preload" as="image" media="(max-width: 767px)" imageSrcSet={hero.mobile} imageSizes="100vw" />
-        <link rel="preload" as="image" media="(min-width: 768px)" imageSrcSet={hero.desktop} imageSizes="100vw" />
-      </Helmet>
+      {hero && (
+        <Helmet>
+          <link rel="preload" as="image" media="(max-width: 767px)" imageSrcSet={hero.mobile} imageSizes="100vw" />
+          <link rel="preload" as="image" media="(min-width: 768px)" imageSrcSet={hero.desktop} imageSizes="100vw" />
+        </Helmet>
+      )}
 
-      <HeroCarousel slides={slides} />
+      {slides.length > 0 ? (
+        <HeroCarousel slides={slides} />
+      ) : (
+        homeSlides.isPending && <div className="aspect-[4/3] bg-ink md:aspect-auto md:h-[max(520px,42.857vw)]" aria-hidden />
+      )}
 
       {featuredCampaign && (
         <div className="container-site mt-10 sm:mt-14">
@@ -119,15 +103,15 @@ export default function Home() {
             Sized in % of the collage so phones get the same layout, smaller. */}
         <div className="relative pb-[10%]">
           <Img
-            src="/images/about/brand-story-4x5-800.webp"
-            alt="Hands measuring a length of ivory lace on a tailor's table"
+            src={storyMain.url}
+            alt={storyMain.alt}
             ratio="7/9"
             wrapperClassName="w-[77%] rounded-xl2"
             sizes="(min-width: 768px) 35vw, 77vw"
           />
           <Img
-            src="/images/about/brand-story-lace-1x1-600.webp"
-            alt="Close-up of the ivory lace's floral pattern"
+            src={storyDetail.url}
+            alt={storyDetail.alt}
             ratio="1/1"
             wrapperClassName="!absolute bottom-0 right-0 w-[44%] rounded-xl2 ring-8 ring-white"
             sizes="(min-width: 768px) 20vw, 44vw"

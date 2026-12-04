@@ -17,16 +17,39 @@ export interface HeroSlide {
   cta: { label: string; to: string };
   secondary?: { label: string; to: string };
   alt: string;
+  /** width → URL. Desktop is 21:9, mobile is 4:3 (Admin → Homepage). */
+  desktop: Record<string, string>;
+  mobile: Record<string, string>;
 }
 
-/** Image paths follow `public/images/hero/slides/<id>-{21x9,4x3}-<w>.webp` (see scripts/process_images.py). */
-export function heroSrcSets(id: string) {
-  const base = `/images/hero/slides/${id}`;
+function srcSet(variants: Record<string, string>) {
+  return Object.entries(variants)
+    .map(([w, url]) => [Number(w), url] as const)
+    .filter(([w]) => Number.isFinite(w))
+    .sort((a, b) => a[0] - b[0]);
+}
+
+export function heroSrcSets(slide: Pick<HeroSlide, "desktop" | "mobile">) {
+  const desktop = srcSet(slide.desktop);
+  const mobile = srcSet(slide.mobile);
   return {
-    desktop: `${base}-21x9-1280.webp 1280w, ${base}-21x9-1920.webp 1920w, ${base}-21x9-2560.webp 2560w`,
-    mobile: `${base}-4x3-800.webp 800w, ${base}-4x3-1200.webp 1200w`,
-    fallback: `${base}-21x9-1280.webp`,
+    desktop: desktop.map(([w, url]) => `${url} ${w}w`).join(", "),
+    mobile: mobile.map(([w, url]) => `${url} ${w}w`).join(", "),
+    fallback: desktop[0]?.[1] ?? mobile[0]?.[1] ?? "",
   };
+}
+
+/** Internal paths use the router; full https:// links open normally. */
+function SlideLink({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+  return /^https?:\/\//.test(to) ? (
+    <a href={to} className={className} rel="noopener">
+      {children}
+    </a>
+  ) : (
+    <Link to={to} className={className}>
+      {children}
+    </Link>
+  );
 }
 
 const textGroup: Variants = {
@@ -184,7 +207,7 @@ function Slide({
   load: boolean;
   reduce: boolean;
 }) {
-  const src = heroSrcSets(slide.id);
+  const src = heroSrcSets(slide);
   // The first slide's headline is the page's <h1>; the rest are <h2>.
   const Heading = position === 0 ? m.h1 : m.h2;
   // React 18 has no typed `inert` prop; set the attribute directly.
@@ -238,13 +261,13 @@ function Slide({
             {slide.sentence}
           </m.p>
           <m.div variants={textItem} className="mt-6 flex flex-wrap gap-3 md:mt-8">
-            <Link to={slide.cta.to} className="btn-amber h-12 px-8 text-base">
+            <SlideLink to={slide.cta.to} className="btn-amber h-12 px-8 text-base">
               {slide.cta.label} <ArrowRight className="h-4 w-4" />
-            </Link>
+            </SlideLink>
             {slide.secondary && (
-              <Link to={slide.secondary.to} className="btn hidden h-12 border border-white/60 px-6 text-white hover:bg-white hover:text-ink md:inline-flex">
+              <SlideLink to={slide.secondary.to} className="btn hidden h-12 border border-white/60 px-6 text-white hover:bg-white hover:text-ink md:inline-flex">
                 {slide.secondary.label}
-              </Link>
+              </SlideLink>
             )}
           </m.div>
         </m.div>

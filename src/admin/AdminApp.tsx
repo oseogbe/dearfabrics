@@ -3,6 +3,7 @@ import {
   BarChart3,
   Boxes,
   FolderTree,
+  House,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -34,6 +35,7 @@ const Reports = lazy(() => import("./pages/Reports"));
 const Campaigns = lazy(() => import("./pages/Campaigns"));
 const CampaignEdit = lazy(() => import("./pages/CampaignEdit"));
 const Customers = lazy(() => import("./pages/Customers"));
+const Homepage = lazy(() => import("./pages/Homepage"));
 const Settings = lazy(() => import("./pages/Settings"));
 
 const NAV: { to: string; label: string; icon: typeof Boxes; ownerOnly?: boolean; end?: boolean }[] = [
@@ -43,6 +45,7 @@ const NAV: { to: string; label: string; icon: typeof Boxes; ownerOnly?: boolean;
   { to: "/admin/products", label: "Products", icon: Package },
   { to: "/admin/categories", label: "Categories", icon: FolderTree },
   { to: "/admin/campaigns", label: "Campaigns", icon: Megaphone },
+  { to: "/admin/homepage", label: "Homepage", icon: House },
   { to: "/admin/reports", label: "Reports", icon: BarChart3 },
   { to: "/admin/customers", label: "Customers", icon: Users },
   { to: "/admin/settings", label: "Settings", icon: SettingsIcon, ownerOnly: true },
@@ -97,6 +100,7 @@ function Protected() {
           <Route path="campaigns/new" element={<CampaignEdit />} />
           <Route path="campaigns/:id" element={<CampaignEdit />} />
           <Route path="customers" element={<Customers />} />
+          <Route path="homepage" element={<Homepage />} />
           <Route path="settings" element={ownerOnly(<Settings />)} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>

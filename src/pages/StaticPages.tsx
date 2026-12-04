@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { RayLines } from "@/components/brand/Brand";
 import { Img } from "@/components/ui/Img";
 import { formatNaira, whatsappLink } from "@/lib/format";
-import { useActiveLocations, useSettings } from "@/lib/queries";
+import { useActiveLocations, useSettings, useSiteImages } from "@/lib/queries";
 import { formatTaxRate } from "@domain/tax.ts";
 import { Seo } from "@/lib/seo";
 
@@ -30,11 +30,12 @@ function Page({ title, eyebrow, path, description, children }: { title: string; 
 }
 
 export function About() {
+  const aboutHero = useSiteImages().data?.about_hero;
   return (
     <div>
       <Seo title="About us" description="The story behind Dear Fabrics." path="/about" />
       <div className="container-site grid items-center gap-10 py-12 sm:py-20 md:grid-cols-2 lg:gap-20">
-        <Img src="/images/about/about-hero-4x5-800.webp" alt="Bolts of lace and Ankara arranged on shelves in warm light" ratio="4/5" wrapperClassName="rounded-xl2" priority sizes="(min-width: 768px) 45vw, 100vw" />
+        <Img src={aboutHero?.url ?? "/images/about/about-hero-4x5-800.webp"} alt={aboutHero?.alt ?? "Bolts of lace and Ankara arranged on shelves in warm light"} ratio="4/5" wrapperClassName="rounded-xl2" priority sizes="(min-width: 768px) 45vw, 100vw" />
         <div>
           <p className="eyebrow">About us</p>
           <h1 className="mt-2 text-4xl font-medium sm:text-5xl">Fabrics we'd choose for ourselves.</h1>

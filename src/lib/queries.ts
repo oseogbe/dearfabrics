@@ -12,6 +12,8 @@ export const qk = {
   locations: ["locations", "active"] as const,
   campaigns: ["campaigns", "live"] as const,
   colours: ["colours"] as const,
+  homeSlides: ["home-slides"] as const,
+  siteImages: ["site-images"] as const,
   products: (f: catalog.ProductFilters) => ["products", f] as const,
   product: (slug: string) => ["product", slug] as const,
   stock: (ids: string[]) => ["stock", ids] as const,
@@ -22,6 +24,8 @@ export const useSettings = () => useQuery({ queryKey: qk.settings, queryFn: cata
 export const useCategories = () => useQuery({ queryKey: qk.categories, queryFn: catalog.listCategories, staleTime: 5 * 60_000 });
 export const useActiveLocations = () => useQuery({ queryKey: qk.locations, queryFn: catalog.listActiveLocations, staleTime: 5 * 60_000 });
 export const useLiveCampaigns = () => useQuery({ queryKey: qk.campaigns, queryFn: listLiveCampaigns, staleTime: 60_000 });
+export const useHomeSlides = () => useQuery({ queryKey: qk.homeSlides, queryFn: catalog.listHomeSlides, staleTime: 5 * 60_000 });
+export const useSiteImages = () => useQuery({ queryKey: qk.siteImages, queryFn: catalog.getSiteImages, staleTime: 5 * 60_000 });
 export const useColours = () => useQuery({ queryKey: qk.colours, queryFn: catalog.listColours, staleTime: 10 * 60_000 });
 export const useProducts = (f: catalog.ProductFilters) =>
   useQuery({ queryKey: qk.products(f), queryFn: () => catalog.listProducts(f), placeholderData: (prev) => prev });

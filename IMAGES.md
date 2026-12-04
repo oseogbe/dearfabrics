@@ -11,6 +11,10 @@ Every image on the site, where it came from, and whether it is a **placeholder**
 - Tool: **Higgsfield MCP**, model `gpt_image_2_6` (GPT Image 2.6). Style spec: [`docs/image-style.md`](docs/image-style.md).
 - Raw generations are kept locally in `assets/generated-raw/` (git-ignored); `scripts/process_images.py` crops/resizes/encodes them.
 - Quality: `medium/2k` = editorial + product covers; `low/1k+ref` = texture close-ups (896×1120 source, so the 1600 px variant is a mild upscale).
+- **Editable in the admin:** hero slides and the Our story / About photos are managed in Admin → Homepage (database
+  tables `home_slides` and `site_images`). The files listed below are the launch versions they start with.
+- **Enhanced product photos** (Admin → Products → Photos → ✨) are tagged *Enhanced*: background replaced from an AI
+  mask, colour corrected, but the fabric pixels are always the original photo's (see README §5).
 - Brand files (`public/brand/*`, favicons) are derived from the supplied `assets/` logo/icon: **real, not generated**.
 - Known prop note: `about-brand-story` and the men's fabrics banner include a tape measure with small numerals.
 

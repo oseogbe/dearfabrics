@@ -86,6 +86,8 @@ export interface ProductImage {
   sort_order: number;
   is_cover: boolean;
   is_placeholder: boolean;
+  /** Made with the admin "Enhance" tool (background clean-up; the item's own pixels are untouched). */
+  is_enhanced: boolean;
 }
 
 export interface Product {
@@ -301,4 +303,34 @@ export interface Profile {
   full_name: string | null;
   role: Role;
   created_at: string;
+}
+
+/** Home hero carousel slide (Admin → Homepage). Variants map width → URL. */
+export interface HomeSlide {
+  id: string;
+  sort_order: number;
+  is_active: boolean;
+  kicker: string;
+  headline_1: string;
+  headline_2: string;
+  sentence: string;
+  button_label: string;
+  button_link: string;
+  secondary_label: string | null;
+  secondary_link: string | null;
+  alt: string;
+  desktop_variants: Record<string, string>;
+  mobile_variants: Record<string, string>;
+  desktop_storage_path: string | null;
+  mobile_storage_path: string | null;
+}
+
+export type SiteImageKey = "home_story_main" | "home_story_detail" | "about_hero";
+
+export interface SiteImage {
+  key: SiteImageKey;
+  url: string;
+  variants: Record<string, string>;
+  alt: string;
+  storage_path: string | null;
 }

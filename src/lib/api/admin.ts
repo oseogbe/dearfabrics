@@ -7,6 +7,7 @@ import type { EncodedVariant } from "../images";
 import type {
   Campaign,
   Category,
+  HomeSlide,
   Location,
   Order,
   OrderEvent,
@@ -16,6 +17,8 @@ import type {
   ProductStatus,
   Profile,
   Settings,
+  SiteImage,
+  SiteImageKey,
   Shipment,
   ShipmentStatus,
   StorefrontProduct,
@@ -118,7 +121,7 @@ export async function bulkUpdateProducts(ids: string[], patch: Partial<Pick<Prod
 }
 
 // ── images ──────────────────────────────────────────────────────────────────
-export async function uploadProductImage(productId: string, variants: EncodedVariant[], alt: string, sortOrder: number): Promise<ProductImage> {
+export async function uploadProductImage(productId: string, variants: EncodedVariant[], alt: string, sortOrder: number, opts: { enhanced?: boolean } = {}): Promise<ProductImage> {
   const base = `products/${productId}/${crypto.randomUUID()}`;
   const urls: Record<string, string> = {};
   for (const v of variants) {
@@ -141,6 +144,7 @@ export async function uploadProductImage(productId: string, variants: EncodedVar
         height: largest.height,
         sort_order: sortOrder,
         is_cover: sortOrder === 0,
+        is_enhanced: opts.enhanced ?? false,
       })
       .select()
       .single(),
@@ -152,6 +156,54 @@ export async function uploadSiteImage(folder: "categories" | "campaigns", blob: 
   if (error) throw new ApiError(`Upload failed: ${error.message}`);
   return supabase.storage.from("media").getPublicUrl(path).data.publicUrl;
 }
+/** Upload resized variants under `<folder>/<uuid>-<width>.webp`. Returns width → public URL and the shared prefix. */
+export async function uploadVariants(folder: "home", variants: EncodedVariant[]): Promise<{ urls: Record<string, string>; storagePath: string }> {
+  const base = `${folder}/${crypto.randomUUID()}`;
+  const urls: Record<string, string> = {};
+  for (const v of variants) {
+    const path = `${base}-${v.width}.webp`;
+    const { error } = await supabase.storage.from("media").upload(path, v.blob, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
+    if (error) throw new ApiError(`Upload failed: ${error.message}`);
+    urls[String(v.width)] = supabase.storage.from("media").getPublicUrl(path).data.publicUrl;
+  }
+  return { urls, storagePath: base };
+}
+
+/** Delete uploaded variants (no-op for the built-in files in public/, which have no storage path). */
+export async function removeVariants(storagePath: string | null | undefined, variants: Record<string, string>) {
+  if (!storagePath) return;
+  const paths = Object.keys(variants).map((w) => `${storagePath}-${w}.webp`);
+  if (paths.length) await supabase.storage.from("media").remove(paths);
+}
+
+// ── homepage ────────────────────────────────────────────────────────────────
+export async function listAllHomeSlides(): Promise<HomeSlide[]> {
+  return unwrap(await supabase.from("home_slides").select("*").order("sort_order")) as HomeSlide[];
+}
+export type HomeSlideInput = Omit<HomeSlide, "id"> & { id?: string };
+export async function saveHomeSlide(input: HomeSlideInput): Promise<HomeSlide> {
+  const { id, ...rest } = input;
+  const q = id ? supabase.from("home_slides").update(rest).eq("id", id).select().single() : supabase.from("home_slides").insert(rest).select().single();
+  return unwrap(await q) as HomeSlide;
+}
+export async function setHomeSlideActive(id: string, isActive: boolean) {
+  unwrap(await supabase.from("home_slides").update({ is_active: isActive }).eq("id", id).select("id"));
+}
+export async function reorderHomeSlides(ids: string[]) {
+  await Promise.all(ids.map((id, i) => supabase.from("home_slides").update({ sort_order: i + 1 }).eq("id", id)));
+}
+export async function deleteHomeSlide(slide: HomeSlide) {
+  unwrap(await supabase.from("home_slides").delete().eq("id", slide.id).select("id"));
+  await removeVariants(slide.desktop_storage_path, slide.desktop_variants);
+  await removeVariants(slide.mobile_storage_path, slide.mobile_variants);
+}
+export async function listSiteImagesAdmin(): Promise<SiteImage[]> {
+  return unwrap(await supabase.from("site_images").select("*")) as SiteImage[];
+}
+export async function updateSiteImage(key: SiteImageKey, patch: Partial<Pick<SiteImage, "url" | "variants" | "alt" | "storage_path">>) {
+  unwrap(await supabase.from("site_images").update(patch).eq("key", key).select("key"));
+}
+
 export async function saveImageOrder(images: Pick<ProductImage, "id">[], coverId: string) {
   // clear cover first (unique partial index), then write order + cover
   const productImages = images.map((i) => i.id);
@@ -352,3 +404,29 @@ export const staff = {
 export async function listNewsletter(): Promise<{ email: string; created_at: string }[]> {
   return unwrap(await supabase.from("newsletter_subscribers").select("email, created_at").order("created_at", { ascending: false }));
 }
+
+// ── AI photo enhancement (Edge Function enhance-image) ───────────────────────
+export interface EnhanceStatus {
+  available: boolean;
+  reason: "ok" | "not_configured" | "invalid_credentials" | "credits_exhausted" | "unreachable";
+  message: string;
+}
+export type EnhanceResult = { state: "pending" } | { state: "failed"; error: string } | { state: "done"; image: string; contentType: string };
+
+async function enhanceCall<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke("enhance-image", { body });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const payload = await error.context.json().catch(() => ({}));
+      throw new ApiError(payload.error ?? "Enhancement failed", { status: error.context.status, code: payload.reason });
+    }
+    throw new ApiError("Couldn't reach the server.");
+  }
+  return data as T;
+}
+export const enhance = {
+  status: () => enhanceCall<EnhanceStatus>({ action: "status" }),
+  submit: (v: { image: string; aspectRatio: string; keyColour: string; keepSupport: boolean }) =>
+    enhanceCall<{ jobId: string }>({ action: "submit", ...v }).then((r) => r.jobId),
+  result: (jobId: string) => enhanceCall<EnhanceResult>({ action: "result", jobId }),
+};

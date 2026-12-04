@@ -7,7 +7,7 @@
 
 update public.settings set
   store_name = 'Dear Fabrics',
-  tagline = '…fabrics And Jewelry Brand',
+  tagline = 'Your Fabrics And Jewelry Plug',
   contact_email = 'hi@dearfabrics.com',
   contact_phone = '+234 702 578 9859',
   whatsapp_number = '2347025789859',              -- international format, no +
