@@ -109,7 +109,7 @@ export async function subscribeNewsletter(email: string): Promise<void> {
   if (error && error.code !== "23505") throw new Error("We couldn't subscribe you. Please try again.");
 }
 
-/** Active hero slides, in order (Admin → Homepage). */
+/** Active hero slides, in order (Admin → Content). */
 export async function listHomeSlides(): Promise<HomeSlide[]> {
   return unwrap(await db.from("home_slides").select("*").eq("is_active", true).order("sort_order")) as HomeSlide[];
 }

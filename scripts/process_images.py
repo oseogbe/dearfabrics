@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "assets" / "generated-raw"
 OUT = ROOT / "public" / "images"
 
-BUDGET = {2560: 700_000, 400: 80_000, 800: 250_000, 1080: 350_000, 1200: 400_000, 1280: 350_000, 1600: 600_000, 1920: 600_000}
+BUDGET = {640: 220_000, 2560: 700_000, 400: 80_000, 800: 250_000, 1080: 350_000, 1200: 400_000, 1280: 350_000, 1600: 600_000, 1920: 600_000}
 
 
 def crop_to(im: Image.Image, ratio: float) -> Image.Image:
@@ -62,9 +62,11 @@ def export(raw_name: str, ratio: float, targets: list[tuple[str, int]]) -> None:
 R169, R45, R11 = 16 / 9, 4 / 5, 1.0
 
 # Home hero carousel: 21:9 banners (subject on the right half, text space on the left) plus a
-# 4:3 phone crop centred on the subject. `cx` = horizontal centre of the subject, 0-1.
-R219, R43 = 21 / 9, 4 / 3
-HERO_SLIDES = {"lace": 0.70, "aso-ebi": 0.73, "mens": 0.70, "ankara": 0.75, "chiffon": 0.72}
+# 9:16 phone crop centred on the subject, which fills the phone screen with the text over its lower half.
+# `cx` = horizontal centre of the phone crop, 0-1 of the width. The raws are 1152 px tall, so the
+# phone crop is 648 px wide and exported at 640.
+R219, R916 = 21 / 9, 9 / 16
+HERO_SLIDES = {"lace": 0.70, "aso-ebi": 0.70, "mens": 0.70, "ankara": 0.75, "chiffon": 0.72}
 for slug, cx in HERO_SLIDES.items():
     src = RAW / f"hero-slide-{slug}.png"
     if not src.exists():
@@ -74,10 +76,7 @@ for slug, cx in HERO_SLIDES.items():
     wide = crop_to(im, R219)
     for w in (1280, 1920, 2560):
         save_webp(wide, OUT / "hero" / "slides" / f"{slug}-21x9-{w}.webp", w, R219)
-    phone = crop_at(wide, R43, cx)
-    for w in (800, 1200):
-        save_webp(phone, OUT / "hero" / "slides" / f"{slug}-4x3-{w}.webp", w, R43)
-
+    save_webp(crop_at(wide, R916, cx), OUT / "hero" / "slides" / f"{slug}-9x16-640.webp", 640, R916)
 
 for slug in ["lace", "ankara", "chiffon", "linen", "mens-fabrics"]:
     export(f"cat-{slug}-tile", R11, [(f"categories/{slug}-tile.webp", 800)])

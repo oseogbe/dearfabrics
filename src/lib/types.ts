@@ -305,7 +305,7 @@ export interface Profile {
   created_at: string;
 }
 
-/** Home hero carousel slide (Admin → Homepage). Variants map width → URL. */
+/** Home hero carousel slide (Admin → Content). Variants map width → URL. */
 export interface HomeSlide {
   id: string;
   sort_order: number;

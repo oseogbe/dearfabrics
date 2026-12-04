@@ -15,7 +15,7 @@ import { whatsappLink } from "@/lib/format";
 import { useCategories, useHomeSlides, useLiveCampaigns, useProducts, useSettings, useSiteImages } from "@/lib/queries";
 import { Seo } from "@/lib/seo";
 
-/** Built-in images, used if the database row is missing (Admin → Homepage edits the real ones). */
+/** Built-in images, used if the database row is missing (Admin → Content edits the real ones). */
 const STORY_FALLBACK = {
   main: { url: "/images/about/brand-story-4x5-800.webp", alt: "Hands measuring a length of ivory lace on a tailor's table" },
   detail: { url: "/images/about/brand-story-lace-1x1-600.webp", alt: "Close-up of the ivory lace's floral pattern" },
@@ -68,7 +68,7 @@ export default function Home() {
       {slides.length > 0 ? (
         <HeroCarousel slides={slides} />
       ) : (
-        homeSlides.isPending && <div className="aspect-[4/3] bg-ink md:aspect-auto md:h-[max(520px,42.857vw)]" aria-hidden />
+        homeSlides.isPending && <div className="h-[calc(100svh-65px)] min-h-[30rem] bg-ink md:h-[max(520px,42.857vw)] md:min-h-0" aria-hidden />
       )}
 
       {featuredCampaign && (

@@ -24,7 +24,7 @@ import { errMsg, Field, PageHeader, Pill, useToast } from "../ui";
 
 // Sizes match what the storefront requests (see HeroCarousel and the story collage).
 const DESKTOP = { aspect: 21 / 9, widths: [1280, 1920, 2560] } as const;
-const MOBILE = { aspect: 4 / 3, widths: [800, 1200] } as const;
+const MOBILE = { aspect: 9 / 16, widths: [720, 1080] } as const;
 const SLOTS: { key: SiteImageKey; label: string; where: string; aspect: number; ratioClass: string; widths: number[] }[] = [
   { key: "home_story_main", label: "Our story: main photo", where: "Home page, \"Our story\" section", aspect: 4 / 5, ratioClass: "aspect-[4/5]", widths: [800, 1200] },
   { key: "home_story_detail", label: "Our story: close-up", where: "Home page, small square over the main photo", aspect: 1, ratioClass: "aspect-square", widths: [600, 1000] },
@@ -63,7 +63,7 @@ export default function Homepage() {
   return (
     <div className="max-w-4xl space-y-10">
       <PageHeader
-        title="Homepage"
+        title="Content"
         subtitle="The hero slideshow at the top of the home page, and the photos in the “Our story” and About sections."
         actions={<button className="btn-primary" onClick={() => setEditing({ is_active: true })}><Plus className="h-4 w-4" /> New slide</button>}
       />
@@ -264,7 +264,7 @@ function SlideDialog({ initial, nextOrder, onClose, onSaved }: { initial: Partia
         <div className="grid gap-4 p-5">
           <div>
             <p className="label">Image</p>
-            <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+            <div className="grid grid-cols-[1fr_auto] items-start gap-3">
               <figure>
                 <div className="relative aspect-[21/9] overflow-hidden rounded-xl border border-line bg-cream-200">
                   {desktopUrls && <img src={smallest(desktopUrls)} alt="" className="absolute inset-0 h-full w-full object-cover" />}
@@ -272,11 +272,12 @@ function SlideDialog({ initial, nextOrder, onClose, onSaved }: { initial: Partia
                 </div>
                 <figcaption className="mt-1 text-xs text-muted">Computers & tablets (21:9). The text sits on the left, so keep the subject on the right.</figcaption>
               </figure>
-              <figure>
-                <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-line bg-cream-200">
+              <figure className="w-24 sm:w-28">
+                <div className="relative aspect-[9/16] overflow-hidden rounded-xl border border-line bg-cream-200">
                   {mobileUrls && <img src={smallest(mobileUrls)} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+                  <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-ink/70 to-transparent" aria-hidden />
                 </div>
-                <figcaption className="mt-1 text-xs text-muted">Phones (4:3), shown above the text.</figcaption>
+                <figcaption className="mt-1 text-xs text-muted">Phones (9:16). The text covers the lower half, so keep faces in the top half.</figcaption>
               </figure>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -319,7 +320,7 @@ function SlideDialog({ initial, nextOrder, onClose, onSaved }: { initial: Partia
           key={`${pending.file.name}-${pending.step}`}
           file={pending.file}
           aspect={pending.step === "desktop" ? DESKTOP.aspect : MOBILE.aspect}
-          title={pending.step === "desktop" ? "Crop for computers & tablets (21:9): keep the subject on the right" : "Crop for phones (4:3): centre the subject"}
+          title={pending.step === "desktop" ? "Crop for computers & tablets (21:9): keep the subject on the right" : "Crop for phones (9:16): centre the subject, faces in the top half"}
           doneLabel={pending.step === "desktop" && pending.both ? "Next: phone crop" : "Use crop"}
           cancelLabel="Cancel"
           busy={busy}

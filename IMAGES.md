@@ -11,7 +11,7 @@ Every image on the site, where it came from, and whether it is a **placeholder**
 - Tool: **Higgsfield MCP**, model `gpt_image_2_6` (GPT Image 2.6). Style spec: [`docs/image-style.md`](docs/image-style.md).
 - Raw generations are kept locally in `assets/generated-raw/` (git-ignored); `scripts/process_images.py` crops/resizes/encodes them.
 - Quality: `medium/2k` = editorial + product covers; `low/1k+ref` = texture close-ups (896×1120 source, so the 1600 px variant is a mild upscale).
-- **Editable in the admin:** hero slides and the Our story / About photos are managed in Admin → Homepage (database
+- **Editable in the admin:** hero slides and the Our story / About photos are managed in Admin → Content (database
   tables `home_slides` and `site_images`). The files listed below are the launch versions they start with.
 - **Enhanced product photos** (Admin → Products → Photos → ✨) are tagged *Enhanced*: background replaced from an AI
   mask, colour corrected, but the fabric pixels are always the original photo's (see README §5).
@@ -21,18 +21,18 @@ Every image on the site, where it came from, and whether it is a **placeholder**
 ## Home hero carousel
 
 21:9 banners: subject on the right half (about 50–93% of the width), the left ~45% kept clear for the text.
-The 4:3 phone crop is cut from the same banner, centred on the subject (`HERO_SLIDES` in `scripts/process_images.py`).
+The 9:16 phone crop (fills the phone screen, text over its lower half) is cut from the same banner, centred on the subject (`HERO_SLIDES` in `scripts/process_images.py`).
 Models are **fictional**: prompts were written from the styling of the photos in `references/` (garment, colour, drape),
 but the photos themselves were never sent to the generator, and each composition changes pose and backdrop.
 Slide copy and links live in `HERO_SLIDES` in `src/pages/Home.tsx`.
 
 | Image | File(s) | Higgsfield job | Quality | Prompt / edit | Status |
 | --- | --- | --- | --- | --- | --- |
-| `hero-slide-lace` | `public/images/hero/slides/lace-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/lace-4x3-{800,1200}.webp` | `18c1ff41-fd8b-4485-bd54-21ba858312c9` | high/2k | Woman in a champagne-gold beaded lace mermaid gown, side profile mid-step, cocoa studio backdrop. | Generated placeholder (editorial) |
-| `hero-slide-aso-ebi` | `public/images/hero/slides/aso-ebi-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/aso-ebi-4x3-{800,1200}.webp` | `08b36a82-f1d7-49ba-a7e4-cfcc31f1ac1f` | high/2k | Couple in sage-green lace, agbada and aso-oke gele/fila, facing each other in an olive arched doorway. | Generated placeholder (editorial) |
-| `hero-slide-mens` | `public/images/hero/slides/mens-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/mens-4x3-{800,1200}.webp` | `ad5be0ac-36d4-42ce-b954-03bed13513b6` | high/2k | Man seated on a carved stool in a chocolate agbada with an embroidered chest panel, walnut studio backdrop. | Generated placeholder (editorial) |
-| `hero-slide-ankara` | `public/images/hero/slides/ankara-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/ankara-4x3-{800,1200}.webp` | `bb5d757a-4492-4edc-ab7a-35b731c93ab1` | high/2k | Woman walking in a geometric Ankara off-shoulder dress with bell sleeves and matching wrap, terracotta backdrop. | Generated placeholder (editorial) |
-| `hero-slide-chiffon` | `public/images/hero/slides/chiffon-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/chiffon-4x3-{800,1200}.webp` | `7d71104d-eb7f-44cc-a70b-8d657009810d` | high/2k | Woman seated on a plaster plinth in a draped saffron adire-style silk kaftan, sand arched alcove. | Generated placeholder (editorial) |
+| `hero-slide-lace` | `public/images/hero/slides/lace-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/lace-9x16-640.webp` | `18c1ff41-fd8b-4485-bd54-21ba858312c9` | high/2k | Woman in a champagne-gold beaded lace mermaid gown, side profile mid-step, cocoa studio backdrop. | Generated placeholder (editorial) |
+| `hero-slide-aso-ebi` | `public/images/hero/slides/aso-ebi-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/aso-ebi-9x16-640.webp` | `08b36a82-f1d7-49ba-a7e4-cfcc31f1ac1f` | high/2k | Couple in sage-green lace, agbada and aso-oke gele/fila, facing each other in an olive arched doorway. | Generated placeholder (editorial) |
+| `hero-slide-mens` | `public/images/hero/slides/mens-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/mens-9x16-640.webp` | `ad5be0ac-36d4-42ce-b954-03bed13513b6` | high/2k | Man seated on a carved stool in a chocolate agbada with an embroidered chest panel, walnut studio backdrop. | Generated placeholder (editorial) |
+| `hero-slide-ankara` | `public/images/hero/slides/ankara-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/ankara-9x16-640.webp` | `bb5d757a-4492-4edc-ab7a-35b731c93ab1` | high/2k | Woman walking in a geometric Ankara off-shoulder dress with bell sleeves and matching wrap, terracotta backdrop. | Generated placeholder (editorial) |
+| `hero-slide-chiffon` | `public/images/hero/slides/chiffon-21x9-{1280,1920,2560}.webp`<br>`public/images/hero/slides/chiffon-9x16-640.webp` | `7d71104d-eb7f-44cc-a70b-8d657009810d` | high/2k | Woman seated on a plaster plinth in a draped saffron adire-style silk kaftan, sand arched alcove. | Generated placeholder (editorial) |
 
 ## Share image
 
