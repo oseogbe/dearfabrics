@@ -17,7 +17,7 @@ export interface HeroSlide {
   cta: { label: string; to: string };
   secondary?: { label: string; to: string };
   alt: string;
-  /** width → URL. Desktop is 21:9, mobile is 4:3 (Admin → Homepage). */
+  /** width → URL. Desktop is 21:9, mobile is a 9:16 portrait (Admin → Content). */
   desktop: Record<string, string>;
   mobile: Record<string, string>;
 }
@@ -129,7 +129,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
       </div>
 
       {count > 1 && (
-        <div className="container-site relative z-20 flex items-center gap-4 pb-8 md:absolute md:inset-x-0 md:bottom-8 md:pb-0">
+        <div className="container-site absolute inset-x-0 bottom-5 z-20 flex items-center gap-4 md:bottom-8">
           <button
             type="button"
             onClick={() => setPlaying((p) => !p)}
@@ -219,12 +219,13 @@ function Slide({
       aria-roledescription="slide"
       aria-label={`${position + 1} of ${count}`}
       {...hiddenProps}
-      className={`relative [grid-area:1/1] transition-opacity duration-[900ms] ease-in-out md:h-[max(520px,42.857vw)] ${
+      className={`relative [grid-area:1/1] h-[calc(100svh-65px)] min-h-[30rem] transition-opacity duration-[900ms] ease-in-out md:h-[max(520px,42.857vw)] md:min-h-0 ${
         active ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
       }`}
     >
-      {/* Image: 4:3 subject crop above the text on phones, full-bleed 21:9 behind it from tablet up. */}
-      <div className="relative aspect-[4/3] overflow-hidden md:absolute md:inset-0 md:aspect-auto">
+      {/* Image fills the slide behind the text: a 9:16 portrait on phones (the slide is the screen
+          height minus the header), the 21:9 banner from tablet up. */}
+      <div className="absolute inset-0 overflow-hidden">
         {load && (
           <picture>
             <source media="(max-width: 767px)" srcSet={src.mobile} sizes="100vw" />
@@ -232,7 +233,7 @@ function Slide({
             <img
               src={src.fallback}
               alt={slide.alt}
-              className={`absolute inset-0 h-full w-full object-cover md:object-[70%_center] ${
+              className={`absolute inset-0 h-full w-full object-cover object-top md:object-[70%_center] ${
                 active && !reduce ? "md:animate-ken-burns" : ""
               }`}
               {...fetchPriority(position === 0)}
@@ -240,12 +241,12 @@ function Slide({
             />
           </picture>
         )}
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink to-transparent md:hidden" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-ink/95 via-ink/60 to-transparent md:hidden" aria-hidden />
         <div className="absolute inset-0 hidden bg-gradient-to-r from-ink/80 via-ink/35 to-transparent md:block md:w-3/4" aria-hidden />
       </div>
 
-      {/* Text */}
-      <div className="container-site relative pb-6 md:flex md:h-full md:items-center md:pb-16 md:pt-8">
+      {/* Text: on the lower part of the photo on phones (above the controls), vertically centred from tablet up. */}
+      <div className="container-site relative flex h-full flex-col justify-end pb-[5.5rem] md:flex-row md:items-center md:justify-start md:pb-16 md:pt-8">
         <m.div variants={textGroup} initial="hide" animate={active ? "show" : "hide"} className="md:max-w-[44vw]">
           <m.p variants={textItem} className="font-desc text-lg italic text-amber md:text-xl">
             {slide.kicker}

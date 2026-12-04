@@ -42,7 +42,7 @@ model is an entirely fictional person; reference photos inform styling only and 
 | Product card + gallery | 4:5 | 400 / 800 / 1600 | `public/images/products/<slug>-<n>-<w>.webp` |
 | Category tile | 1:1 | 800 | `public/images/categories/<slug>-tile.webp` |
 | Category banner | 16:9 | 1920 | `public/images/categories/<slug>-banner.webp` |
-| Home hero carousel slide | 21:9 + 4:3 phone crop (subject-centred) | 1280 / 1920 / 2560 and 800 / 1200 | `public/images/hero/slides/<slug>-<ratio>-<w>.webp` |
+| Home hero carousel slide | 21:9 + 9:16 phone crop (subject-centred, faces in the top half) | 1280 / 1920 / 2560 and 640 (built-in) or 720 / 1080 (uploaded) | `public/images/hero/slides/<slug>-<ratio>-<w>.webp` |
 | Campaign banner | 16:9 + 4:5 mobile | 1920 and 1080 | `public/images/campaigns/<slug>-<ratio>.webp` |
 | About / brand story | 4:5 | 800 | `public/images/about/<name>-4x5-800.webp` |
 
